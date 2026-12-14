@@ -1,0 +1,44 @@
+# Build and tool output
+target/
+node_modules/
+dist/
+coverage/
+.vite/
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+__pycache__/
+*.class
+*.jar
+*.war
+*.zip
+*.tar*
+*.dump
+*.mv.db
+*.trace.db
+*.sqlite*
+*.tsbuildinfo
+*.swp
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+application-*.local.properties
+application-secrets.*
+*.pem
+*.p12
+*.jks
+*.key
+credentials/
+secrets/
+
+# Handover and project notes stay outside source control
+docs/
+*.md
+*.pdf
+*.docx
+*.xlsx
+*.pptx
