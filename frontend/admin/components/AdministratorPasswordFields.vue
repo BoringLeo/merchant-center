@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { passwordSymbols, type PasswordIssues } from '../administrators'
+import { passwordLengthHint, passwordMaxLength, passwordMinLength, passwordSymbols, type PasswordIssues } from '../administrators'
 
 defineProps<{ title: string; issues: PasswordIssues; busy: boolean; pair?: boolean }>()
 const password = defineModel<string>('password', { required: true })
@@ -10,20 +10,20 @@ const confirmation = defineModel<string>('confirmation', { required: true })
   <div :class="{ 'form-pair': pair }">
     <label for="account-password">
       <span>{{ title }} <b aria-hidden="true">*</b></span>
-      <el-input id="account-password" v-model="password" :disabled="busy" required type="password" placeholder="8 至 128 位"
-                :minlength="8" :maxlength="128" autocomplete="new-password" show-password
+      <el-input id="account-password" v-model="password" :disabled="busy" required type="password" :placeholder="passwordLengthHint"
+                :minlength="passwordMinLength" :maxlength="passwordMaxLength" autocomplete="new-password" show-password
                 aria-describedby="password-rules" :aria-invalid="Boolean(issues.password)" />
       <small v-if="issues.password" class="danger" role="alert">{{ issues.password }}</small>
     </label>
     <label for="account-confirmation">
       <span>确认密码 <b aria-hidden="true">*</b></span>
       <el-input id="account-confirmation" v-model="confirmation" :disabled="busy" required type="password" placeholder="请再次输入密码"
-                :minlength="8" :maxlength="128" autocomplete="new-password" show-password :aria-invalid="Boolean(issues.confirmation)" />
+                :minlength="passwordMinLength" :maxlength="passwordMaxLength" autocomplete="new-password" show-password :aria-invalid="Boolean(issues.confirmation)" />
       <small v-if="issues.confirmation" class="danger" role="alert">{{ issues.confirmation }}</small>
     </label>
   </div>
   <small id="password-rules" class="danger">
-    8 至 128 位，大写字母、小写字母、数字、特殊字符中至少包含三类。<br>
+    {{ passwordLengthHint }}，大写字母、小写字母、数字、特殊字符中至少包含三类。<br>
     特殊字符仅限 <code>{{ passwordSymbols }}</code>
   </small>
 </template>

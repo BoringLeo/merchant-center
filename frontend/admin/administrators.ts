@@ -31,12 +31,16 @@ export function passwordAction(item: Administrator) {
 
 export type PasswordIssues = { password?: string; confirmation?: string; currentPassword?: string }
 export const passwordSymbols = '!@#$%^&*()_+-=.?'
+export const passwordMinLength = 8
+export const passwordMaxLength = 30
+export const passwordLengthHint = `${passwordMinLength} 至 ${passwordMaxLength} 位`
 
 export function passwordIssues(password: string, confirmation: string, currentPassword?: string) {
   const errors: PasswordIssues = {}
   if (currentPassword !== undefined && (!currentPassword.trim() || currentPassword.length > 128))
     errors.currentPassword = '请输入当前密码。'
-  if (password.length < 8 || password.length > 128) errors.password = '请输入 8 至 128 位密码。'
+  if (password.length < passwordMinLength || password.length > passwordMaxLength)
+    errors.password = `请输入 ${passwordLengthHint}密码。`
   else if ([...password].some(char => !/[a-zA-Z0-9]/.test(char) && !passwordSymbols.includes(char)))
     errors.password = '密码含有不支持的字符。'
   else {
