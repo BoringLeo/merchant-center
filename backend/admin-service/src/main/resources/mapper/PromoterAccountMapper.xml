@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.PromoterAccountMapper">
+    <sql id="accountColumns">
+        id, display_name, enabled, phone, last_login_at
+    </sql>
+
+    <sql id="accountScope">
+        FROM mc_promoter
+        <where>
+            <if test="filter.enabled != null">AND enabled = #{filter.enabled}</if>
+            <if test="filter.keyword != ''">
+                AND (LOCATE(LOWER(#{filter.keyword}), LOWER(display_name)) > 0
+                     OR LOCATE(LOWER(#{filter.keyword}), LOWER(id)) > 0
+                     <if test="filter.phone != null">OR LOCATE(#{filter.phone}, phone) > 0</if>)
+            </if>
+        </where>
+    </sql>
+
+    <select id="countAccounts" resultType="long">
+        SELECT COUNT(*) <include refid="accountScope"/>
+    </select>
+
+    <select id="accounts" resultType="cn.merchant.admin.infrastructure.persistence.mapper.PromoterAccountMapper$AccountRow">
+        SELECT <include refid="accountColumns"/>
+        <include refid="accountScope"/>
+        ORDER BY display_name, id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="lock" resultType="cn.merchant.admin.infrastructure.persistence.mapper.PromoterAccountMapper$AccountRow">
+        SELECT <include refid="accountColumns"/> FROM mc_promoter WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <update id="update">
+        UPDATE mc_promoter
+        SET display_name = #{row.displayName}, phone = #{row.phone,jdbcType=VARCHAR}, enabled = #{row.enabled}
+        WHERE id = #{row.id}
+    </update>
+
+    <select id="exists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM mc_promoter WHERE id = #{id})
+    </select>
+
+    <sql id="activityTime">
+        <choose>
+            <when test="filter.joined">j.joined_at</when>
+            <otherwise>f.added_at</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="activitySource">
+        <choose>
+            <when test="filter.joined">
+                <include refid="cn.merchant.admin.infrastructure.persistence.mapper.ConversionMapper.qualifiedJoins"/>
+            </when>
+            <otherwise>
+                FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
+            </otherwise>
+        </choose>
+    </sql>
+
+    <sql id="activityScope">
+        WHERE c.promoter_id = #{filter.promoterId}
+          AND <include refid="activityTime"/> &lt;= #{filter.asOf}
+        <if test="filter.keyword != ''">AND LOCATE(LOWER(#{filter.keyword}), LOWER(m.display_name)) > 0</if>
+    </sql>
+
+    <select id="countActivities" resultType="long">
+        SELECT COUNT(*)
+        <include refid="activitySource"/>
+        <if test="filter.keyword != ''">JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key</if>
+        <include refid="activityScope"/>
+    </select>
+
+    <select id="activities" resultType="cn.merchant.admin.domain.gateway.PromoterAccountGateway$Activity">
+        SELECT f.merchant_key, m.display_name, c.staff_id,
+               <choose>
+                   <when test="filter.joined">j.group_id</when>
+                   <otherwise>''</otherwise>
+               </choose> AS group_id,
+               <include refid="activityTime"/> AS at_time
+        <include refid="activitySource"/>
+        LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key
+        <include refid="activityScope"/>
+        ORDER BY at_time DESC, f.merchant_key
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

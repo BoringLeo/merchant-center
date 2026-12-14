@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.AdminDirectoryMapper">
+    <sql id="profileColumns">
+        id, username, display_name, phone, role_code, enabled, last_login_at, version, managed,
+        password_hash IS NOT NULL AS has_password
+    </sql>
+
+    <select id="find" resultType="cn.merchant.admin.infrastructure.persistence.AdminAccountRow">
+        SELECT <include refid="profileColumns"/>, NULL AS password_hash
+        FROM mc_admin_account WHERE id = #{id}
+    </select>
+
+    <select id="accounts" resultType="cn.merchant.admin.infrastructure.persistence.AdminAccountRow">
+        SELECT <include refid="profileColumns"/>, NULL AS password_hash
+        FROM mc_admin_account ORDER BY managed DESC, created_at DESC, id
+    </select>
+
+    <select id="credential" resultType="cn.merchant.admin.infrastructure.persistence.AdminAccountRow">
+        SELECT <include refid="profileColumns"/>, password_hash FROM mc_admin_account WHERE id = #{id}
+    </select>
+
+    <select id="loginCredentials" resultType="cn.merchant.admin.infrastructure.persistence.AdminAccountRow">
+        SELECT <include refid="profileColumns"/>, password_hash
+        FROM mc_admin_account WHERE LOWER(username) = LOWER(#{username})
+        LIMIT 2
+    </select>
+
+    <select id="usernameCount" resultType="int">
+        SELECT COUNT(*) FROM mc_admin_account WHERE LOWER(username) = LOWER(#{username})
+        <if test="exceptId != null">AND id &lt;&gt; #{exceptId}</if>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO mc_admin_account
+            (id, username, display_name, phone, role_code, enabled, managed, password_hash)
+        VALUES
+            (#{row.id}, #{row.username}, #{row.displayName}, #{row.phone,jdbcType=VARCHAR},
+             #{row.roleCode}, #{row.enabled}, #{row.managed}, #{row.passwordHash})
+    </insert>
+
+    <update id="initializePassword">
+        UPDATE mc_admin_account
+        SET username = #{username}, password_hash = #{hash}, version = version + 1, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND version = #{version} AND managed = 1 AND password_hash IS NULL
+    </update>
+
+    <update id="saveProfile">
+        UPDATE mc_admin_account
+        SET display_name = #{row.displayName}, phone = #{row.phone,jdbcType=VARCHAR},
+            role_code = #{row.roleCode}, enabled = #{row.enabled}, version = version + 1,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{row.id} AND version = #{row.version}
+    </update>
+
+    <update id="replacePassword">
+        UPDATE mc_admin_account
+        SET password_hash = #{hash}, version = version + 1, updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <update id="recordLogin">
+        UPDATE mc_admin_account SET last_login_at = #{at}
+        WHERE id = #{id} AND version = #{version} AND enabled = 1
+    </update>
+
+    <select id="grants" resultType="cn.merchant.admin.infrastructure.persistence.mapper.AdminDirectoryMapper$Grant">
+        SELECT r.role_code, r.role_name, m.menu_code
+        FROM mc_admin_role r JOIN mc_admin_role_menu m ON m.role_code = r.role_code
+        WHERE r.enabled = 1
+        <if test="code != null">AND r.role_code = #{code}</if>
+        ORDER BY r.role_code DESC, m.display_order, m.menu_code
+    </select>
+</mapper>

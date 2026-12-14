@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.promoter.infrastructure.persistence.mapper.ChannelMapper">
+  <sql id="channel">
+    SELECT c.channel_key, c.industry_code, c.staff_id, c.group_id, c.config_version, c.provision_status, c.remote_config_id
+    FROM mc_channel c
+  </sql>
+  <select id="find" resultType="cn.merchant.promoter.domain.Channel">
+    <include refid="channel"/> WHERE c.channel_key = #{key}
+  </select>
+  <select id="lockClaim" resultType="cn.merchant.promoter.domain.Channel">
+    <include refid="channel"/>
+    JOIN mc_claim a ON a.channel_key = c.channel_key
+    WHERE a.promoter_id = #{promoter} AND a.request_key = #{request}
+    FOR UPDATE
+  </select>
+  <select id="lockReusable" resultType="cn.merchant.promoter.domain.Channel">
+    <include refid="channel"/>
+    WHERE c.promoter_id = #{promoter} AND c.industry_code = #{code} AND c.staff_id = #{staff}
+      AND c.group_id = #{groupId} AND c.config_version = #{version}
+    ORDER BY c.created_at, c.channel_key LIMIT 1 FOR UPDATE
+  </select>
+  <insert id="insert">
+    INSERT INTO mc_channel (channel_key, promoter_id, industry_code, staff_id, group_id, config_version,
+                            request_key, welcome_snapshot, welcome_image_snapshot, provision_status)
+    VALUES (#{channel.key}, #{promoter}, #{channel.industryCode}, #{channel.staffId}, #{channel.groupId},
+            #{channel.version}, #{request}, #{welcome.text}, #{welcome.image}, #{channel.status})
+  </insert>
+  <insert id="linkPromotion">
+    INSERT INTO mc_channel_promotion (channel_key, promotion_id) VALUES (#{key}, #{promotion})
+  </insert>
+  <insert id="registerClaim">
+    INSERT INTO mc_claim (promoter_id, request_key, channel_key) VALUES (#{promoter}, #{request}, #{key})
+  </insert>
+  <update id="restart">
+    UPDATE mc_channel SET provision_status = #{after}
+    WHERE channel_key = #{key} AND provision_status = #{before} AND remote_config_id IS NULL
+  </update>
+  <update id="pinConfig">
+    UPDATE mc_channel SET remote_config_id = #{config}
+    WHERE channel_key = #{key} AND provision_status = #{state} AND remote_config_id IS NULL
+  </update>
+  <update id="recordFailure">
+    UPDATE mc_channel SET provision_status = #{after}
+    WHERE channel_key = #{key} AND provision_status = #{before}
+      AND (remote_config_id IS NULL OR remote_config_id = #{config})
+  </update>
+  <update id="markReady">
+    UPDATE mc_channel SET qr_url = NULL, remote_config_id = #{config}, provision_status = #{after}
+    WHERE channel_key = #{key} AND provision_status = #{before}
+    <choose>
+      <when test="expectedConfig == null">AND remote_config_id IS NULL</when>
+      <otherwise>AND remote_config_id = #{expectedConfig}</otherwise>
+    </choose>
+  </update>
+</mapper>

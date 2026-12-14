@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.promoter.infrastructure.persistence.mapper.PerformanceMapper">
+  <sql id="friends">
+    FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
+  </sql>
+  <sql id="groupJoin">
+    JOIN mc_joined j ON j.merchant_key = f.merchant_key
+      AND <include refid="cn.merchant.common.infrastructure.persistence.AttributionFragments.matchingChannel"/>
+  </sql>
+  <select id="summary" resultType="cn.merchant.promoter.domain.gateway.PerformanceGateway$Summary">
+    SELECT COUNT(f.merchant_key) AS friend_total, COUNT(j.merchant_key) AS joined_total,
+           COUNT(CASE WHEN f.added_at &gt;= #{start} AND f.added_at &lt; #{end} THEN 1 END) AS friend_today,
+           COUNT(CASE WHEN j.joined_at &gt;= #{start} AND j.joined_at &lt; #{end} THEN 1 END) AS joined_today
+    <include refid="friends"/> LEFT <include refid="groupJoin"/>
+    WHERE c.promoter_id = #{owner}
+  </select>
+  <sql id="eventTime">
+    <choose>
+      <when test="scope.joined">j.joined_at</when>
+      <otherwise>f.added_at</otherwise>
+    </choose>
+  </sql>
+  <sql id="merchantName">
+    <choose>
+      <when test="profiles">COALESCE(TRIM(m.display_name), '')</when>
+      <otherwise>''</otherwise>
+    </choose>
+  </sql>
+  <sql id="filtered">
+    <include refid="friends"/>
+    <if test="scope.joined"><include refid="groupJoin"/></if>
+    JOIN mc_industry i ON i.code = c.industry_code
+    <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key</if>
+    WHERE c.promoter_id = #{scope.owner}
+    <if test="scope.from != null">AND <include refid="eventTime"/> &gt;= #{scope.from}</if>
+    <if test="scope.until != null">AND <include refid="eventTime"/> &lt; #{scope.until}</if>
+    <if test="scope.keyword != ''">
+      AND (LOCATE(LOWER(#{scope.keyword}), LOWER(<include refid="merchantName"/>)) &gt; 0
+        OR (CHAR_LENGTH(f.merchant_key) &lt;= #{scope.label.suffixSize}
+            AND LOCATE(LOWER(#{scope.keyword}), LOWER(#{scope.label.shortLabel})) &gt; 0)
+        OR (CHAR_LENGTH(f.merchant_key) &gt; #{scope.label.suffixSize}
+            AND LOCATE(LOWER(#{scope.keyword}), LOWER(CONCAT(#{scope.label.prefix},
+                       RIGHT(f.merchant_key, #{scope.label.suffixSize})))) &gt; 0))
+    </if>
+  </sql>
+  <select id="count" resultType="long">
+    SELECT COUNT(*) <include refid="filtered"/>
+  </select>
+  <select id="keysAt" resultType="string">
+    SELECT f.merchant_key <include refid="filtered"/> AND <include refid="eventTime"/> = #{at}
+  </select>
+  <select id="list" resultType="cn.merchant.promoter.domain.gateway.PerformanceGateway$Detail">
+    SELECT f.merchant_key, <include refid="merchantName"/> AS merchant_name, i.name, c.staff_id,
+           <include refid="eventTime"/> AS occurred_at
+    <include refid="filtered"/>
+    <if test="anchor != null">
+      AND (<include refid="eventTime"/> &lt; #{anchor.at}
+        OR (<include refid="eventTime"/> = #{anchor.at} AND f.merchant_key &gt; #{anchor.key}))
+    </if>
+    ORDER BY occurred_at DESC, f.merchant_key ASC LIMIT #{limit} OFFSET #{offset}
+  </select>
+</mapper>

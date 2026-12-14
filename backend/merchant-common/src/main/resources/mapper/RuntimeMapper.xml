@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.common.infrastructure.persistence.mapper.RuntimeMapper">
+  <insert id="append">
+    INSERT INTO mc_log(service_name, event_name, level, trace_id, entity_key, detail)
+    VALUES(#{service}, #{event}, #{level}, #{trace}, #{entity}, #{detail})
+  </insert>
+  <select id="industryCount" resultType="long">
+    SELECT COUNT(*) FROM mc_industry
+  </select>
+</mapper>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper">
+  <select id="tableCount" resultType="int">
+    SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=SCHEMA()
+      AND LOWER(table_name) IN ('mc_welcome_override','mc_welcome_template')
+  </select>
+  <select id="staffTableCount" resultType="int">
+    SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=SCHEMA()
+      AND LOWER(table_name)='mc_welcome_staff'
+  </select>
+  <select id="templates" resultType="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper$TemplateRow">
+    SELECT template_name,parts_json FROM mc_welcome_template ORDER BY template_name
+  </select>
+  <select id="lockTemplate" resultType="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper$TemplateRow">
+    SELECT template_name,parts_json FROM mc_welcome_template WHERE template_name=#{name} FOR UPDATE
+  </select>
+  <insert id="addTemplate">
+    INSERT INTO mc_welcome_template(template_name,parts_json) VALUES(#{name},#{json})
+  </insert>
+  <update id="updateTemplate">
+    UPDATE mc_welcome_template SET template_name=#{name},parts_json=#{json} WHERE template_name=#{previous}
+  </update>
+  <delete id="deleteTemplate">DELETE FROM mc_welcome_template WHERE template_name=#{name}</delete>
+  <select id="overrides" resultType="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper$RuleRow">
+    SELECT o.industry_code,o.staff_id,o.enabled,o.parts_json FROM mc_welcome_override o
+    JOIN mc_industry i ON i.code=o.industry_code
+    <where><include refid="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper.visible"/></where>
+    ORDER BY o.industry_code,o.staff_id
+  </select>
+  <select id="overriddenStaff" resultType="_byte[]">
+    SELECT staff_id FROM mc_welcome_override WHERE industry_code=#{code}
+  </select>
+  <delete id="removeOverride">
+    DELETE FROM mc_welcome_override WHERE industry_code=#{code} AND staff_id=#{id}
+  </delete>
+  <insert id="addOverride">
+    INSERT INTO mc_welcome_override(industry_code,staff_id,enabled,parts_json)
+    VALUES(#{code},#{id},#{enabled},#{json})
+  </insert>
+  <select id="bindings" resultType="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper$BindingRow">
+    SELECT DISTINCT p.industry_code,s.staff_id FROM mc_promotion p
+    JOIN mc_promotion_staff s ON s.promotion_id=p.id
+    JOIN mc_industry i ON i.code=p.industry_code AND p.deleted_at IS NULL
+    <where><include refid="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper.visible"/></where>
+    ORDER BY p.industry_code,s.staff_id
+  </select>
+  <select id="staffDefaults" resultType="cn.merchant.admin.infrastructure.persistence.mapper.WelcomeMapper$StaffRow">
+    SELECT staff_id,enabled,parts_json,version FROM mc_welcome_staff ORDER BY staff_id
+  </select>
+  <select id="lockStaff" resultType="long">
+    SELECT version FROM mc_welcome_staff WHERE staff_id=#{id} FOR UPDATE
+  </select>
+  <delete id="removeStaff">DELETE FROM mc_welcome_staff WHERE staff_id=#{id}</delete>
+  <insert id="addStaff">
+    INSERT INTO mc_welcome_staff(staff_id,enabled,parts_json) VALUES(#{id},#{enabled},#{json})
+  </insert>
+</mapper>

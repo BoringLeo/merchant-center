@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.GroupWayMapper">
+  <select id="industry" resultType="cn.merchant.callback.infrastructure.persistence.mapper.GroupWayMapper$IndustryRow">
+    SELECT version, welcome_image, enabled, staff_ids, group_id, welcome_text
+      FROM mc_industry WHERE code = #{code}
+  </select>
+  <select id="config" resultType="cn.merchant.callback.infrastructure.persistence.mapper.GroupWayMapper$ConfigRow">
+    SELECT state_key, config_id, uploaded_image FROM mc_group_join_way WHERE target_key = #{key}
+  </select>
+  <insert id="reserve">
+    INSERT INTO mc_group_join_way(target_key, state_key) VALUES(#{key}, #{state})
+  </insert>
+  <delete id="release">
+    DELETE FROM mc_group_join_way WHERE target_key = #{key} AND state_key = #{state} AND config_id IS NULL
+  </delete>
+  <update id="attachId">
+    UPDATE mc_group_join_way SET config_id = #{id}
+     WHERE target_key = #{key} AND state_key = #{state} AND config_id IS NULL
+  </update>
+  <update id="attachImage">
+    UPDATE mc_group_join_way SET uploaded_image = #{image}
+     WHERE target_key = #{key} AND config_id = #{id} AND uploaded_image IS NULL
+  </update>
+  <update id="bind">
+    UPDATE mc_industry SET welcome_image = #{image}, version = version + 1
+     WHERE code = #{code} AND version = #{version} AND enabled = 1
+       AND staff_ids = #{staff} AND group_id = #{group} AND welcome_image = #{previousImage}
+  </update>
+</mapper>

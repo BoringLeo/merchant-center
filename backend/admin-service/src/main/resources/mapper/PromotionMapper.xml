@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.PromotionMapper">
+  <select id="tableCount" resultType="int">
+    SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=SCHEMA()
+      AND LOWER(table_name) IN ('mc_promotion','mc_promotion_staff','mc_channel_promotion')
+  </select>
+  <select id="staff" resultType="_byte[]">
+    SELECT DISTINCT s.staff_id FROM mc_promotion p JOIN mc_promotion_staff s ON s.promotion_id=p.id
+    WHERE p.industry_code=#{code} AND p.deleted_at IS NULL ORDER BY s.staff_id
+  </select>
+  <select id="select" resultType="cn.merchant.admin.infrastructure.persistence.mapper.PromotionMapper$Row">
+    SELECT p.id,p.industry_code,p.pitch,p.default_for,p.version,s.staff_id,COALESCE(f.friends,0) AS friends
+    FROM mc_promotion p
+    LEFT JOIN mc_promotion_staff s ON s.promotion_id=p.id
+    LEFT JOIN (SELECT cp.promotion_id,COUNT(*) AS friends FROM mc_channel_promotion cp
+        JOIN mc_friend f ON f.channel_key=cp.channel_key GROUP BY cp.promotion_id) f ON f.promotion_id=p.id
+    WHERE p.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM mc_industry_deleted d WHERE d.industry_code=p.industry_code)
+    <if test="id != null">AND p.id=#{id}</if>
+    ORDER BY p.id,s.sort_order
+  </select>
+  <select id="lockDefault" resultType="long">
+    SELECT id FROM mc_promotion WHERE default_for=#{code} FOR UPDATE
+  </select>
+  <insert id="create" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO mc_promotion(industry_code,pitch,default_for) VALUES(#{code},#{pitch},#{defaultFor,jdbcType=VARCHAR})
+  </insert>
+  <update id="update">UPDATE mc_promotion SET pitch=#{pitch},version=version+1 WHERE id=#{id}</update>
+  <delete id="deleteStaff">DELETE FROM mc_promotion_staff WHERE promotion_id=#{id}</delete>
+  <insert id="addStaff">
+    INSERT INTO mc_promotion_staff(promotion_id,staff_id,sort_order) VALUES
+    <foreach collection="people" item="person" separator=",">(#{id},#{person.id},#{person.position})</foreach>
+  </insert>
+  <update id="unsetDefault">
+    UPDATE mc_promotion SET default_for=NULL,version=version+1 WHERE default_for=#{code}
+  </update>
+  <update id="setDefault">
+    UPDATE mc_promotion SET default_for=industry_code,version=version+1 WHERE id=#{id}
+  </update>
+  <select id="countOthers" resultType="long">
+    SELECT COUNT(*) FROM mc_promotion WHERE industry_code=#{code} AND deleted_at IS NULL AND id &lt;&gt; #{id}
+  </select>
+  <update id="markDeleted">
+    UPDATE mc_promotion SET default_for=NULL,deleted_at=CURRENT_TIMESTAMP(3),version=version+1 WHERE id=#{id}
+  </update>
+</mapper>

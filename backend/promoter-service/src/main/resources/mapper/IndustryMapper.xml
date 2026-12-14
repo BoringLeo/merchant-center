@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper">
+  <select id="promotionTableCount" resultType="int">
+    SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema = SCHEMA() AND LOWER(table_name) = 'mc_promotion'
+  </select>
+  <sql id="industry">
+    SELECT i.code, i.name, i.pitch, i.version, i.enabled, d.industry_code, i.staff_ids,
+           i.group_id, i.claim_seq, i.welcome_text, i.welcome_image,
+           <choose>
+             <when test="promotions">p.id</when>
+             <otherwise>NULL</otherwise>
+           </choose> AS promotion_id
+    FROM mc_industry i
+    LEFT JOIN mc_industry_deleted d ON d.industry_code = i.code
+    <if test="promotions">
+      LEFT JOIN mc_promotion p ON p.default_for = i.code AND p.deleted_at IS NULL
+    </if>
+  </sql>
+  <select id="list" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$IndustryRow">
+    <include refid="industry"/> ORDER BY i.code
+  </select>
+  <select id="find" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$IndustryRow">
+    <include refid="industry"/> WHERE i.code = #{code}
+  </select>
+  <select id="lock" resultType="string">
+    SELECT code FROM mc_industry WHERE code = #{code} FOR UPDATE
+  </select>
+  <update id="advance">
+    UPDATE mc_industry SET claim_seq = claim_seq + 1 WHERE code = #{code}
+  </update>
+  <select id="staffOverride" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$RuleRow">
+    SELECT enabled, parts_json FROM mc_welcome_override WHERE industry_code = #{code} AND staff_id = #{staff}
+  </select>
+  <select id="staffDefault" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$RuleRow">
+    SELECT enabled, parts_json FROM mc_welcome_staff WHERE staff_id = #{staff}
+  </select>
+</mapper>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper">
+  <select id="tables" resultType="string">
+    SELECT LOWER(table_name) FROM information_schema.tables WHERE table_schema=SCHEMA()
+      AND LOWER(table_name) IN ('mc_industry_deleted','mc_promotion','mc_promotion_staff',
+                                'mc_channel_promotion','mc_welcome_override')
+  </select>
+  <sql id="columns">
+    i.code, i.name, i.pitch, i.welcome_text, i.welcome_image, i.staff_ids,
+    i.group_id, i.enabled, i.version, i.claim_seq
+  </sql>
+  <sql id="visible">
+    <if test="deletions">
+      AND NOT EXISTS (SELECT 1 FROM mc_industry_deleted d WHERE d.industry_code=i.code)
+    </if>
+  </sql>
+  <select id="select" resultType="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper$Row">
+    SELECT <include refid="columns"/>,
+      EXISTS (SELECT 1 FROM mc_channel c WHERE c.industry_code=i.code) AS has_channel,
+      <choose>
+        <when test="promotion">EXISTS (SELECT 1 FROM mc_promotion p WHERE p.industry_code=i.code)</when>
+        <otherwise>FALSE</otherwise>
+      </choose> AS has_promotion,
+      <choose>
+        <when test="override">EXISTS (SELECT 1 FROM mc_welcome_override w WHERE w.industry_code=i.code)</when>
+        <otherwise>FALSE</otherwise>
+      </choose> AS has_override,
+      <choose>
+        <when test="split">
+          (SELECT COUNT(DISTINCT s.staff_id) FROM mc_promotion p
+           JOIN mc_promotion_staff s ON s.promotion_id=p.id
+           WHERE p.industry_code=i.code AND p.deleted_at IS NULL)
+        </when>
+        <otherwise>NULL</otherwise>
+      </choose> AS staff_count
+    FROM mc_industry i
+    <where>
+      <if test="code != null">i.code=#{code}</if>
+      <include refid="visible"/>
+    </where>
+    ORDER BY i.code
+  </select>
+  <sql id="lockedColumns">
+    <include refid="columns"/>, FALSE AS has_channel, FALSE AS has_promotion,
+    FALSE AS has_override, NULL AS staff_count
+  </sql>
+  <select id="lock" resultType="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper$Row">
+    SELECT <include refid="lockedColumns"/> FROM mc_industry i WHERE i.code=#{code} FOR UPDATE
+  </select>
+  <select id="lockDeletion" resultType="string">
+    SELECT industry_code FROM mc_industry_deleted WHERE industry_code=#{code} FOR UPDATE
+  </select>
+  <select id="lockVisible" resultType="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper$Row">
+    SELECT <include refid="lockedColumns"/> FROM mc_industry i
+    <where><include refid="visible"/></where> ORDER BY i.code FOR UPDATE
+  </select>
+  <insert id="create">
+    INSERT INTO mc_industry(code,name,pitch,welcome_text,welcome_image,staff_ids,group_id,enabled)
+    VALUES(#{code},#{name},#{pitch},'','',#{staff},'',#{enabled})
+  </insert>
+  <update id="rename">UPDATE mc_industry SET code=#{replacement} WHERE code=#{code}</update>
+  <update id="updateMetadata">
+    UPDATE mc_industry SET name=#{name},enabled=#{enabled},version=version+1 WHERE code=#{code}
+  </update>
+  <update id="update">
+    UPDATE mc_industry SET name=#{name},pitch=#{pitch},staff_ids=#{staff},enabled=#{enabled},version=version+1
+    WHERE code=#{code} AND version=#{version}
+  </update>
+  <update id="setDefaults">
+    UPDATE mc_industry SET welcome_text=#{text},welcome_image=#{image},group_id=#{groupId},version=version+1
+    WHERE code=#{code} AND version=#{version}
+  </update>
+  <update id="project">
+    UPDATE mc_industry SET pitch=#{pitch},staff_ids=#{staff},claim_seq=0,version=version+1 WHERE code=#{code}
+  </update>
+  <insert id="markDeleted">INSERT INTO mc_industry_deleted(industry_code) VALUES(#{code})</insert>
+  <update id="bumpVersion">UPDATE mc_industry SET version=version+1 WHERE code=#{code}</update>
+</mapper>

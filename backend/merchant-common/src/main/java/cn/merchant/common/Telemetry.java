@@ -5,16 +5,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
+import cn.merchant.common.application.OperationalLog;
 import org.springframework.stereotype.Component;
 
 @Component
 public class Telemetry {
     private static final Logger out = LoggerFactory.getLogger(Telemetry.class);
-    private final JdbcTemplate db;
+    private final OperationalLog log;
     private final String service;
-    public Telemetry(JdbcTemplate db, @Value("${spring.application.name}") String service) {
-        this.db = db;
+    public Telemetry(OperationalLog log, @Value("${spring.application.name}") String service) {
+        this.log = log;
         this.service = service;
     }
     public static String traceId() {
@@ -36,8 +36,7 @@ public class Telemetry {
         String note = clean(detail, 512);
         String key = clean(entity, 128);
         try {
-            db.update("INSERT INTO mc_log(service_name,event_name,level,trace_id,entity_key,detail) VALUES(?,?,?,?,?,?)",
-                service, clean(event,64), clean(level,12), id, key, note);
+            log.append(service, clean(event,64), clean(level,12), id, key, note);
         } catch (org.springframework.dao.DataAccessException error) {
             out.warn("service={} event=telemetry.write.failed trace={} exception={}",service,id,error.getClass().getSimpleName());
         }

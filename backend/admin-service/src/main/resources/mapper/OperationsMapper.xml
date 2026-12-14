@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.OperationsMapper">
+  <sql id="window">BETWEEN #{window.from} AND #{window.asOf}</sql>
+  <select id="business" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Business">
+    SELECT (SELECT COUNT(*) FROM mc_claim WHERE created_at <include refid="window"/>) AS claims,
+           (SELECT COUNT(*) FROM mc_channel WHERE created_at <include refid="window"/>) AS channels,
+           (SELECT COUNT(*) FROM mc_friend WHERE added_at <include refid="window"/>) AS friends,
+           (SELECT COUNT(*)
+              <include refid="cn.merchant.admin.infrastructure.persistence.mapper.ConversionMapper.qualifiedJoins"/>
+              WHERE j.joined_at <include refid="window"/>) AS joined
+  </select>
+  <select id="activity" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Activity">
+    SELECT event_name, COUNT(*) AS total FROM mc_log
+    WHERE service_name = #{service} AND created_at <include refid="window"/>
+      AND event_name IN
+      <foreach collection="events" item="name" open="(" close=")" separator=",">#{name}</foreach>
+    GROUP BY event_name
+  </select>
+  <select id="claims" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$ChannelFact">
+    SELECT a.created_at, c.channel_key, a.promoter_id, p.display_name, c.industry_code, i.name,
+           c.staff_id, c.group_id, c.provision_status, a.request_key
+    FROM mc_claim a JOIN mc_channel c ON c.channel_key = a.channel_key
+    LEFT JOIN mc_promoter p ON p.id = a.promoter_id
+    JOIN mc_industry i ON i.code = c.industry_code
+    WHERE a.created_at <include refid="window"/>
+    ORDER BY a.created_at DESC, a.promoter_id, a.request_key LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="channels" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$ChannelFact">
+    SELECT c.created_at, c.channel_key, c.promoter_id, p.display_name, c.industry_code, i.name,
+           c.staff_id, c.group_id, c.provision_status, c.request_key
+    FROM mc_channel c LEFT JOIN mc_promoter p ON p.id = c.promoter_id
+    JOIN mc_industry i ON i.code = c.industry_code
+    WHERE c.created_at <include refid="window"/>
+    ORDER BY c.created_at DESC, c.channel_key LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <sql id="logScope">
+    FROM mc_log WHERE created_at BETWEEN #{filter.window.from} AND #{filter.window.asOf}
+    <if test="filter.service != null">AND service_name = #{filter.service}</if>
+  </sql>
+  <sql id="errorCount">
+    COUNT(CASE WHEN level IN
+      <foreach collection="errors" item="level" open="(" close=")" separator=",">#{level}</foreach>
+      THEN 1 END) AS errors
+  </sql>
+  <select id="traffic" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Traffic">
+    SELECT COUNT(CASE WHEN event_name = 'http.request' THEN 1 END) AS requests, COUNT(*) AS events,
+           <include refid="errorCount"/>
+    <include refid="logScope"/>
+  </select>
+  <select id="services" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$ServiceRow">
+    SELECT service_name, COUNT(*) AS events, <include refid="errorCount"/>, MAX(created_at) AS latest
+    <include refid="logScope"/> GROUP BY service_name
+  </select>
+  <select id="trend" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Bucket">
+    SELECT CASE
+      <foreach collection="boundaries" item="end" index="slot">
+        WHEN created_at &lt; #{end} THEN #{slot}
+      </foreach>
+      ELSE #{lastSlot} END AS slot, COUNT(*) AS total
+    <include refid="logScope"/>
+    GROUP BY slot
+  </select>
+  <select id="events" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$LogRow">
+    SELECT id, service_name, event_name, level, trace_id, entity_key, detail, created_at
+    <include refid="logScope"/>
+    <if test="!levels.isEmpty()">
+      AND level IN <foreach collection="levels" item="name" open="(" close=")" separator=",">#{name}</foreach>
+    </if>
+    <if test="filter.level != null">AND level = #{filter.level}</if>
+    <if test="filter.exactEvent != null">AND event_name = #{filter.exactEvent}</if>
+    <if test="filter.eventPattern != null">AND LOWER(event_name) LIKE #{filter.eventPattern} ESCAPE '!'</if>
+    <if test="filter.tracePattern != null">AND LOWER(trace_id) LIKE #{filter.tracePattern} ESCAPE '!'</if>
+    <if test="filter.keywordPattern != null">
+      AND (LOWER(event_name) LIKE #{filter.keywordPattern} ESCAPE '!'
+        OR LOWER(detail) LIKE #{filter.keywordPattern} ESCAPE '!'
+        OR LOWER(entity_key) LIKE #{filter.keywordPattern} ESCAPE '!'
+        OR LOWER(trace_id) LIKE #{filter.keywordPattern} ESCAPE '!'
+        OR LOWER(service_name) LIKE #{filter.keywordPattern} ESCAPE '!')
+    </if>
+    ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+  </select>
+</mapper>

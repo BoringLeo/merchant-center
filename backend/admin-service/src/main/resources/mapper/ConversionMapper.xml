@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.ConversionMapper">
+  <select id="promoters" resultType="cn.merchant.admin.domain.gateway.ConversionGateway$Option">
+    SELECT id, display_name FROM mc_promoter ORDER BY display_name, id
+  </select>
+  <select id="industries" resultType="cn.merchant.admin.domain.gateway.ConversionGateway$Option">
+    SELECT code, name FROM mc_industry ORDER BY code
+  </select>
+  <select id="staff" resultType="string">
+    SELECT DISTINCT staff_id FROM mc_channel ORDER BY staff_id
+  </select>
+  <select id="profilesInstalled" resultType="boolean">
+    SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema = SCHEMA() AND LOWER(table_name) = 'mc_merchant_profile'
+  </select>
+
+  <!-- Protect historical reports from inconsistent legacy rows. New joins are validated before insertion. -->
+  <sql id="qualifiedJoins">
+    FROM mc_joined j JOIN mc_friend f ON f.merchant_key = j.merchant_key
+    JOIN mc_channel c ON c.channel_key = f.channel_key
+      AND <include refid="cn.merchant.common.infrastructure.persistence.AttributionFragments.matchingChannel"/>
+  </sql>
+  <sql id="facts">
+    FROM (
+      SELECT f.merchant_key, f.channel_key, 'friend' AS kind, f.added_at AS at_time, '' AS group_id
+      FROM mc_friend f
+      UNION ALL
+      SELECT f.merchant_key, f.channel_key, 'joined' AS kind, j.joined_at AS at_time, j.group_id
+      <include refid="qualifiedJoins"/>
+    ) fact
+    JOIN mc_channel c ON c.channel_key = fact.channel_key
+    JOIN mc_promoter p ON p.id = c.promoter_id
+    JOIN mc_industry i ON i.code = c.industry_code
+  </sql>
+  <sql id="scope">
+    WHERE fact.at_time BETWEEN #{filter.window.from} AND #{filter.window.asOf}
+    <if test="filter.window.endExclusive != null">AND fact.at_time &lt; #{filter.window.endExclusive}</if>
+    <if test="filter.promoter != null">AND c.promoter_id = #{filter.promoter}</if>
+    <if test="filter.industry != null">AND c.industry_code = #{filter.industry}</if>
+    <if test="filter.staff != null">AND c.staff_id = #{filter.staff}</if>
+  </sql>
+  <select id="totals" resultType="cn.merchant.admin.domain.gateway.ConversionGateway$Totals">
+    SELECT COUNT(CASE WHEN kind = 'friend' THEN 1 END), COUNT(CASE WHEN kind = 'joined' THEN 1 END)
+    <include refid="facts"/>
+    <include refid="scope"/>
+  </select>
+  <select id="records" resultType="cn.merchant.admin.domain.gateway.ConversionGateway$Fact">
+    SELECT fact.kind, fact.at_time, fact.merchant_key,
+    <choose>
+      <when test="profiles">COALESCE(m.display_name, '')</when>
+      <otherwise>''</otherwise>
+    </choose> AS merchant_name,
+    c.promoter_id, p.display_name, c.industry_code, i.name, c.staff_id, c.channel_key, fact.group_id
+    <include refid="facts"/>
+    <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = fact.merchant_key</if>
+    <include refid="scope"/>
+    <if test="type != ''">AND fact.kind = #{type}</if>
+    ORDER BY fact.at_time DESC, fact.merchant_key, fact.kind LIMIT #{limit} OFFSET #{offset}
+  </select>
+</mapper>

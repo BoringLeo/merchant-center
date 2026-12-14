@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.InboxMapper">
+  <insert id="enqueue">
+    INSERT INTO mc_cb_event(event_key, kind, payload, msg_sig, sent_at, nonce, status, next_at, created_at, trace_key)
+    VALUES(#{key}, #{kind}, #{cipher}, #{signature}, #{timestamp}, #{nonce}, 'READY', #{now}, #{now}, #{trace})
+  </insert>
+  <insert id="enqueueSnapshot">
+    INSERT INTO mc_cb_event(event_key, kind, group_key, status, next_at, created_at)
+    VALUES(#{key}, 'snapshot', #{groupId}, 'READY', #{now}, #{now})
+  </insert>
+
+  <update id="recover">
+    UPDATE mc_cb_event SET status = 'READY', lease_until = NULL
+     WHERE status = 'WORKING' AND lease_until &lt; #{now}
+  </update>
+  <select id="due" resultType="string">
+    SELECT event_key FROM mc_cb_event
+     WHERE status = 'READY' AND next_at &lt;= #{now} AND kind IN
+       <foreach collection="kinds" item="kind" open="(" separator="," close=")">#{kind}</foreach>
+     ORDER BY next_at LIMIT #{limit}
+  </select>
+  <update id="claim">
+    UPDATE mc_cb_event SET status = 'WORKING', attempts = attempts + 1, lease_until = #{lease}
+     WHERE event_key = #{key} AND status = 'READY' AND next_at &lt;= #{now}
+  </update>
+  <select id="read" resultType="cn.merchant.callback.infrastructure.persistence.mapper.InboxMapper$EventRow">
+    SELECT kind, payload, msg_sig, sent_at, nonce, group_key, attempts, created_at, trace_key
+      FROM mc_cb_event WHERE event_key = #{key}
+  </select>
+
+  <sql id="owned">
+    WHERE event_key = #{key} AND status = 'WORKING' AND attempts = #{attempt}
+  </sql>
+  <update id="complete">
+    UPDATE mc_cb_event SET status = #{outcome}, payload = NULL, msg_sig = NULL, nonce = NULL, lease_until = NULL
+    <include refid="owned"/>
+  </update>
+  <update id="retry">
+    UPDATE mc_cb_event SET status = 'READY', next_at = #{next}, lease_until = NULL
+    <include refid="owned"/>
+  </update>
+  <update id="fail">
+    UPDATE mc_cb_event SET status = 'FAILED', lease_until = NULL
+    <include refid="owned"/>
+  </update>
+
+  <insert id="reserveWelcome">
+    INSERT INTO mc_cb_welcome(welcome_key, event_key, status, recorded_at)
+    VALUES(#{key}, #{event}, 'SENDING', #{now})
+  </insert>
+  <update id="recordWelcome">
+    UPDATE mc_cb_welcome SET status = #{outcome} WHERE welcome_key = #{key}
+  </update>
+  <update id="expirePendingWelcomes">
+    UPDATE mc_cb_welcome SET status = 'UNCERTAIN' WHERE status = 'SENDING' AND recorded_at &lt; #{before}
+  </update>
+</mapper>

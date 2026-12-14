@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.BaselineMapper">
+  <select id="frozenAt" resultType="java.time.Instant">
+    SELECT frozen_at FROM mc_baseline WHERE corp_key = #{corp} AND frozen_at IS NOT NULL
+  </select>
+  <select id="friendCount" resultType="int">
+    SELECT COUNT(*) FROM mc_baseline_friend WHERE corp_key = #{corp} AND merchant_key = #{merchant}
+  </select>
+  <select id="memberCount" resultType="int">
+    SELECT COUNT(*) FROM mc_baseline_member
+     WHERE corp_key = #{corp} AND group_key = #{group} AND merchant_key = #{merchant}
+  </select>
+  <select id="scopeCount" resultType="int">
+    SELECT COUNT(*) FROM mc_baseline_scope WHERE corp_key = #{corp} AND kind = #{kind} AND scope_key = #{key}
+  </select>
+
+  <insert id="reserve">
+    INSERT INTO mc_baseline(corp_key, scope_hash, started_at)
+    VALUES(#{corp}, #{fingerprint}, #{start})
+    ON DUPLICATE KEY UPDATE corp_key = mc_baseline.corp_key
+  </insert>
+  <select id="lockHeader" resultType="cn.merchant.callback.infrastructure.persistence.mapper.BaselineMapper$HeaderRow">
+    SELECT scope_hash, frozen_at FROM mc_baseline WHERE corp_key = #{corp} FOR UPDATE
+  </select>
+  <select id="lockAssignments" resultType="cn.merchant.callback.infrastructure.persistence.mapper.BaselineMapper$AssignmentRow">
+    SELECT staff_ids, group_id FROM mc_industry WHERE enabled = 1 ORDER BY code FOR UPDATE
+  </select>
+  <insert id="addScope">
+    INSERT INTO mc_baseline_scope(corp_key, kind, scope_key) VALUES(#{corp}, #{kind}, #{key})
+  </insert>
+  <insert id="addFriends">
+    INSERT INTO mc_baseline_friend(corp_key, merchant_key) VALUES
+    <foreach collection="keys" item="merchant" separator=",">(#{corp}, #{merchant})</foreach>
+  </insert>
+  <insert id="addMembers">
+    INSERT INTO mc_baseline_member(corp_key, group_key, merchant_key) VALUES
+    <foreach collection="keys" item="merchant" separator=",">(#{corp}, #{group}, #{merchant})</foreach>
+  </insert>
+  <update id="freeze">
+    UPDATE mc_baseline SET frozen_at = #{completed} WHERE corp_key = #{corp} AND frozen_at IS NULL
+  </update>
+</mapper>

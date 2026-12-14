@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.PilotMapper">
+  <select id="verifySchema" resultType="string">
+    SELECT w.target_key, e.event_key, a.welcome_key, b.frozen_at, s.scope_key, f.merchant_key, m.merchant_key
+      FROM mc_group_join_way w, mc_cb_event e, mc_cb_welcome a, mc_baseline b,
+           mc_baseline_scope s, mc_baseline_friend f, mc_baseline_member m
+     WHERE 1 = 0
+  </select>
+
+  <select id="demoPromoters" resultType="long">
+    SELECT COUNT(*) FROM mc_promoter WHERE open_id LIKE 'demo-open-%'
+  </select>
+  <select id="demoChannels" resultType="long">
+    SELECT COUNT(*) FROM mc_channel WHERE remote_config_id LIKE 'demo-%' OR qr_url LIKE '/demo/%'
+  </select>
+</mapper>

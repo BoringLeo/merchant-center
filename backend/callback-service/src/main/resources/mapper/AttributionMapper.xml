@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper">
+  <select id="channel" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$ChannelRow">
+    SELECT c.channel_key, c.staff_id, c.group_id, c.welcome_snapshot, i.welcome_text,
+           c.welcome_image_snapshot, c.provision_status
+      FROM mc_channel c JOIN mc_industry i ON i.code = c.industry_code
+     WHERE c.channel_key = #{key}
+  </select>
+
+  <insert id="addFriend">
+    INSERT INTO mc_friend(merchant_key, channel_key, added_at)
+    VALUES(#{merchant}, #{channel}, #{added})
+  </insert>
+
+  <select id="lockFriend" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$FriendRow">
+    SELECT f.channel_key, c.group_id, f.added_at
+      FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
+     WHERE f.merchant_key = #{merchant}
+       FOR UPDATE
+  </select>
+
+  <insert id="addMembership">
+    INSERT INTO mc_joined(merchant_key, group_id, joined_at)
+    VALUES(#{merchant}, #{groupId}, #{joined})
+  </insert>
+
+  <select id="waiting" resultType="string">
+    SELECT f.merchant_key FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
+      LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
+     WHERE c.group_id = #{groupId} AND j.merchant_key IS NULL
+  </select>
+
+  <select id="groupsWithPendingMembers" resultType="string">
+    SELECT DISTINCT c.group_id FROM mc_channel c JOIN mc_friend f ON f.channel_key = c.channel_key
+      LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
+     WHERE c.provision_status = #{status} AND c.group_id IS NOT NULL AND j.merchant_key IS NULL
+  </select>
+
+  <select id="channelCount" resultType="long">
+    SELECT COUNT(*) FROM mc_channel WHERE group_id = #{groupId}
+  </select>
+  <select id="profileCount" resultType="int">
+    SELECT COUNT(*) FROM mc_merchant_profile WHERE merchant_key = #{merchant}
+  </select>
+  <insert id="addProfile">
+    INSERT INTO mc_merchant_profile(merchant_key, display_name) VALUES(#{merchant}, #{name})
+  </insert>
+</mapper>
