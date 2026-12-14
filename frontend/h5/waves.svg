@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 226" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2=".12" y2="1">
+      <stop stop-color="#48A6FF" stop-opacity=".28"/><stop offset="1" stop-color="#E1EDFF" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="arc" x1=".7" y1=".2" x2=".45" y2="1">
+      <stop stop-color="#006BFF" stop-opacity=".68"/><stop offset=".44" stop-color="#7DBEFF" stop-opacity=".6"/><stop offset="1" stop-color="#D4E9FF" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="wave" x1=".72" y1=".4" x2=".24" y2="1">
+      <stop stop-color="#138DFF" stop-opacity=".9"/><stop offset=".44" stop-color="#73B8FF" stop-opacity=".62"/><stop offset="1" stop-color="#C2E0FF" stop-opacity=".1"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".32" cy=".9" r=".95">
+      <stop stop-color="#FFF"/><stop offset="1" stop-color="#ABCEFF"/>
+    </radialGradient>
+  </defs>
+  <circle cx="31" cy="127" r="61" fill="url(#ball)" opacity=".4"/>
+  <path d="M0 124C166 181 239 82 430 0V226H0Z" fill="url(#sky)"/>
+  <path d="M0 108C184 185 225 61 430 42V226H0Z" fill="url(#arc)"/>
+  <path d="M0 147C160 195 284 63 430 60V226H0Z" fill="url(#wave)"/>
+  <path d="M0 180C202 173 263 77 430 63V226H0Z" fill="url(#sky)"/>
+</svg>

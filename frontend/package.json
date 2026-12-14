@@ -1,0 +1,30 @@
+{
+  "name": "merchant-center-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "dev:h5": "node dev.mjs h5",
+    "dev:admin": "node dev.mjs admin",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && npm run build:h5 && npm run build:admin",
+    "build:h5": "vite build --mode h5",
+    "build:admin": "vite build --mode admin"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "2.3.2",
+    "element-plus": "2.11.5",
+    "vant": "4.9.21",
+    "vue": "3.5.26"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.27",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.21",
+    "vue-tsc": "2.2.12"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

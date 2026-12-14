@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 244" fill="none">
+  <defs>
+    <linearGradient id="distance" x2="0" y2="1">
+      <stop stop-color="#A7D4FF" stop-opacity=".62"/><stop offset="1" stop-color="#E6F6FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cloud" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".9" y2="1">
+      <stop stop-color="#B3E8FF"/><stop offset="1" stop-color="#328BFF"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <g id="windows" stroke="white" stroke-opacity=".7" stroke-width="3" stroke-dasharray="4 4">
+      <path d="M0 0v36m7-36v36m7-36v36"/>
+    </g>
+    <path id="puff" d="M0 24a12 12 0 0 1 14-12c6-18 32-14 34 2a10 10 0 0 1 13 10Z" fill="url(#cloud)"/>
+  </defs>
+  <ellipse cx="200" cy="139" rx="192" ry="117" fill="url(#sun)"/>
+  <use href="#puff" transform="translate(25 63) scale(.92)"/>
+  <use href="#puff" transform="translate(325 90) scale(.7)"/>
+  <path d="M0 185v-23h13v-13h12v-17h22v33h8v-9h15v-38h23v37h12v-15h19v29h151v-24h19v16h10v-38h15v-9h6v9h7v33h11v-8h14v23h9v-34h15v22h19v43H0Z" fill="url(#distance)" opacity=".48"/>
+  <path d="M0 150h18v21h21v-27h28v33h13v-15h19v-12h39v61H0zm275 51v-42h14v-24h26v34h19v-13h27v12h17v-24h22v67Z" fill="url(#distance)"/>
+  <use href="#windows" x="46" y="151"/><use href="#windows" x="295" y="142"/>
+  <use href="#windows" x="341" y="163"/>
+  <ellipse cx="200" cy="201" rx="159" ry="21" fill="url(#sun)"/>
+  <path d="M62 126c-10-25 14-46 48-43 22 2 20 22 1 17-30-8 0-60 86-60 30 0 50 7 78 7" stroke="#71B6FF" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 6"/>
+  <g transform="translate(258 26) rotate(-10)">
+    <path d="m3 16 50-10-19 34-9-14-12 4 2-9Z" fill="#84B9F6" opacity=".25"/>
+    <path d="M13 16 50 3 24 22l-12 6Z" fill="#2877E8"/>
+    <path d="m12 28 9-13 8 5Z" fill="#1354CB"/>
+    <path d="M0 11 52 2 14 17Z" fill="#67BFFF"/>
+    <path d="M0 11 52 2 13 14Z" fill="#D8F6FF"/>
+    <path d="M19 14 52 2 34 35Z" fill="url(#wing)"/>
+  </g>
+  <g fill="#67ACF8">
+    <path d="M141 57q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Z"/>
+    <circle cx="84" cy="114" r="2.5"/>
+    <path d="M313 77q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8Z"/>
+  </g>
+</svg>
