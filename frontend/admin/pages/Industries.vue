@@ -88,7 +88,7 @@ async function persist(item: IndustryForm, previous?: Industry) {
       }
       await request('industries/' + encodeURIComponent(previous.code), { method: 'PATCH', body: { ...item, version: previous.version } })
     } else {
-      await request('industries', { method: 'POST', body: item })
+      await request('industries', { method: 'POST', body: { name: item.name, enabled: item.enabled } })
     }
     draft.value = undefined
     ElMessage.success(previous ? '行业已更新' : '已新建行业，请前往「推广码配置」绑定企微账号')
@@ -195,10 +195,11 @@ function save() {
     <form id="industryForm" ref="form" class="form" novalidate @submit.prevent="save">
       <IndustryField v-model="draft.name" label="行业名称" name="name" :maxlength="64" required
                      :disabled="saving" placeholder="请输入行业名称" :error="issues.name" />
-      <IndustryField v-model="draft.code" label="行业编码" name="code" :disabled="Boolean(codeLockReason) || saving" :maxlength="32"
+      <IndustryField v-if="original" v-model="draft.code" label="行业编码" name="code" :disabled="Boolean(codeLockReason) || saving" :maxlength="32"
                      placeholder="如 IND-FOOD" required :error="issues.code">
         <small v-if="codeLockReason">{{ codeLockReason }}</small>
       </IndustryField>
+      <small v-if="!original" class="muted">保存后自动生成行业编码。</small>
       <el-checkbox v-model="draft.enabled" name="enabled" :disabled="saving">启用此行业</el-checkbox>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <div class="row end">

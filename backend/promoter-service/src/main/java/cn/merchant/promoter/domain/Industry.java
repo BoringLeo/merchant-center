@@ -1,9 +1,10 @@
 package cn.merchant.promoter.domain;
 
 import java.util.Arrays;
+import java.util.List;
 
 public record Industry(String code, String name, String pitch, int version, boolean enabled, boolean deleted,
-                       String staffIds, String groupId, long sequence, Welcome welcome,
+                       String staffIds, String groupId, Welcome welcome,
                        boolean promotionRequired, Long promotionId) {
     public boolean available() {
         return enabled && !deleted && !staffIds.isBlank() && !pitch.isBlank()
@@ -17,10 +18,11 @@ public record Industry(String code, String name, String pitch, int version, bool
         if (promotionRequired && promotionId == null) throw new Problem(404, "该行业尚未配置推广码。");
     }
 
-    public String nextStaff() {
+    public List<String> configuredStaff() {
         var staff = Arrays.stream(staffIds.split(",")).map(String::trim).filter(s -> !s.isEmpty()).distinct().toList();
         if (staff.isEmpty()) throw new Problem(409, "该行业未配置接待客服。");
-        return staff.get(Math.floorMod(sequence, staff.size()));
+        Channel.requireStaffLimit(staff.size());
+        return staff;
     }
 
     public static Problem unavailable() {

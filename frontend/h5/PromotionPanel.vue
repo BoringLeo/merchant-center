@@ -101,14 +101,26 @@ async function copyPitch() {
   }
 }
 
+async function claimCurrent(item: Industry) {
+  const user = props.user.id
+  const claim = () => props.api.claim(item.code, claimKeyFor(user, item.code, item.version), item.version)
+  try {
+    return await claim()
+  } catch (error) {
+    // 名单同步可能改变可用成员。只在服务端确认旧凭据已失效时换新重试一次。
+    if (!(error instanceof PortalError) || error.code !== 'CLAIM_EXPIRED' || props.api.signal.aborted) throw error
+    expireClaimKey(user, item.code, item.version)
+    return claim()
+  }
+}
+
 async function getCode() {
   const item = selected.value
   if (!item || claiming.value || loggingOut.value) return
   claiming.value = true
   popupOpen.value = false
   try {
-    const requestKey = claimKeyFor(props.user.id, item.code, item.version)
-    const result = await props.api.claim(item.code, requestKey, item.version)
+    const result = await claimCurrent(item)
     imageUrl.value = contactImage(result, item.code)
     // 重新领到同一张码时也重建图片，避免弹窗快速重开跳过 load 事件。
     imageAttempt.value++
@@ -255,7 +267,8 @@ onMounted(loadIndustries)
         <div class="code-caption">
           <template v-if="imageLoaded && !imageFailed">
             <p id="code-industry">{{ selected.name }}</p>
-            <p id="code-staff">企微号：<bdi>{{ contactStaffId(channel) }}</bdi></p>
+            <p v-if="(channel.staffCount ?? 1) > 1" id="code-staff">扫码添加企微客服</p>
+            <p v-else id="code-staff">企微号：<bdi>{{ contactStaffId(channel) }}</bdi></p>
           </template>
         </div>
       </div>

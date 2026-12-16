@@ -29,6 +29,12 @@ WITH expected AS (
     UNION ALL SELECT 'mc_welcome_override' AS name
     UNION ALL SELECT 'mc_welcome_staff' AS name
     UNION ALL SELECT 'mc_welcome_template' AS name
+    UNION ALL SELECT 'mc_staff' AS name
+    UNION ALL SELECT 'mc_channel_staff' AS name
+    UNION ALL SELECT 'mc_friend_staff' AS name
+    UNION ALL SELECT 'mc_contact_relation' AS name
+    UNION ALL SELECT 'mc_group_relation' AS name
+    UNION ALL SELECT 'mc_group_state' AS name
 )
 SELECT COUNT(t.table_name) AS tables_present, COUNT(*) AS tables_required,
        GROUP_CONCAT(IF(t.table_name IS NULL, e.name, NULL)) AS missing_tables

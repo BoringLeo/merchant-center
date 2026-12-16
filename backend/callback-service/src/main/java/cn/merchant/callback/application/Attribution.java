@@ -1,10 +1,12 @@
 package cn.merchant.callback.application;
 
 import cn.merchant.callback.domain.Channel;
+import cn.merchant.callback.domain.ContactChange;
 import cn.merchant.callback.domain.gateway.AttributionGateway;
 import cn.merchant.common.Telemetry;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -21,11 +23,29 @@ public class Attribution {
     }
 
     public Optional<Channel> channel(String key) {
-        return key == null || key.isBlank() ? Optional.empty() : records.channel(key);
+        return channel(key, null);
     }
 
+    public Optional<Channel> channel(String key, String staff) {
+        return key == null || key.isBlank() ? Optional.empty() : records.channel(key, staff);
+    }
+
+    public void removeContact(String merchant, String staff, ContactChange change, Instant at) {
+        records.recordContact(merchant, staff, change, at);
+    }
+
+    public boolean restoreContact(String merchant, String staff, Instant at) {
+        return records.restoreContact(merchant, staff, at);
+    }
+
+    public boolean wasDeleted(String merchant, String staff, Instant at) {
+        return records.wasDeleted(merchant, staff, at);
+    }
+
+    @Transactional
     public boolean friend(String merchant, Channel channel, Instant added) {
-        if (!records.addFriend(merchant, channel.key(), added)) return false;
+        records.recordContact(merchant, channel.staff(), ContactChange.ACTIVE, added);
+        if (!records.addFriend(merchant, channel, added)) return false;
         log.log("friend.added", "INFO", channel.key(), "已记录渠道正式添加");
         return true;
     }
@@ -39,6 +59,27 @@ public class Attribution {
         if (!records.addMembership(merchant, target, joined)) return false;
         log.log("group.joined", "INFO", friend.channelKey(), "已核实目标群成员");
         return true;
+    }
+
+    /** 只在完整快照上判断离群。每个群独立串行落库，避免慢请求覆盖新结果。 */
+    @Transactional
+    public int reconcile(String groupId, Instant requestedAt, Set<String> current, Map<String, Instant> candidates) {
+        if (!records.beginSnapshot(groupId, requestedAt)) return 0;
+        int added = 0;
+        for (var entry : candidates.entrySet()) {
+            if (joined(entry.getKey(), groupId, entry.getValue())) added++;
+        }
+        records.reconcile(groupId, current, requestedAt);
+        return added;
+    }
+
+    @Transactional
+    public void dismiss(String groupId, Instant at) {
+        records.dismiss(groupId, at);
+    }
+
+    boolean dismissed(String groupId) {
+        return records.dismissed(groupId);
     }
 
     Set<String> awaitingGroup(String groupId) {

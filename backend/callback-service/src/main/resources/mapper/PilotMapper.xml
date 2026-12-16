@@ -2,9 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.PilotMapper">
   <select id="verifySchema" resultType="string">
-    SELECT w.target_key, e.event_key, a.welcome_key, b.frozen_at, s.scope_key, f.merchant_key, m.merchant_key
+    SELECT w.target_key, e.event_key, a.welcome_key, b.frozen_at, s.scope_key, f.merchant_key, m.merchant_key,
+           cs.welcome_snapshot, fs.staff_id, cr.relation_status, gr.relation_status, gs.dismissed_at
       FROM mc_group_join_way w, mc_cb_event e, mc_cb_welcome a, mc_baseline b,
-           mc_baseline_scope s, mc_baseline_friend f, mc_baseline_member m
+           mc_baseline_scope s, mc_baseline_friend f, mc_baseline_member m,
+           mc_channel_staff cs, mc_friend_staff fs, mc_contact_relation cr, mc_group_relation gr, mc_group_state gs
      WHERE 1 = 0
   </select>
 

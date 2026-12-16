@@ -58,7 +58,9 @@ public class IndustryService {
     @Transactional
     public Industry create(Edit cmd) {
         boolean split = promotions.installed();
-        String code = normalizeCode(cmd.code(), split);
+        // New identifiers are owned by the server, including requests from older forms.
+        String code = (split ? "IND-" : "IND_") + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT);
         Settings fields = settings(cmd, split);
         directory.validate(fields.people());
         industries.create(code, fields);
@@ -91,7 +93,7 @@ public class IndustryService {
             telemetry.log("admin.industry.updated","INFO",savedCode,"已更新行业名称或启停状态");
             return industry(savedCode);
         }
-        // Check WeCom before acquiring locks. Disabled industries may still contain former employees.
+        // Check the local staff directory before acquiring locks. Disabled industries may still contain former employees.
         if (fields.enabled()) directory.validate(fields.people());
         else if (!fields.people().isEmpty()) {
             var existing = industry(code).staffIds();

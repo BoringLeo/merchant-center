@@ -30,6 +30,7 @@
   <sql id="filtered">
     <include refid="friends"/>
     <if test="scope.joined"><include refid="groupJoin"/></if>
+    LEFT JOIN mc_friend_staff fs ON fs.merchant_key = f.merchant_key
     JOIN mc_industry i ON i.code = c.industry_code
     <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key</if>
     WHERE c.promoter_id = #{scope.owner}
@@ -51,7 +52,7 @@
     SELECT f.merchant_key <include refid="filtered"/> AND <include refid="eventTime"/> = #{at}
   </select>
   <select id="list" resultType="cn.merchant.promoter.domain.gateway.PerformanceGateway$Detail">
-    SELECT f.merchant_key, <include refid="merchantName"/> AS merchant_name, i.name, c.staff_id,
+    SELECT f.merchant_key, <include refid="merchantName"/> AS merchant_name, i.name, COALESCE(fs.staff_id, c.staff_id) AS staff_id,
            <include refid="eventTime"/> AS occurred_at
     <include refid="filtered"/>
     <if test="anchor != null">

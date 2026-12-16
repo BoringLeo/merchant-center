@@ -6,7 +6,7 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PromotionMapper {
-    record Row(long id, String industryCode, String pitch, String defaultFor, int version, byte[] member, long friends) {}
+    record Row(long id, String industryCode, String pitch, String defaultFor, int version, byte[] member, long friends, String name) {}
     record Member(byte[] id, int position) {}
 
     final class Insert {

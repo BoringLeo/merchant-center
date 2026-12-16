@@ -75,7 +75,7 @@ onBeforeUnmount(() => controller.abort())
           <el-table-column label="行业" min-width="92">
             <template #default="{ row }">{{ row.industryName || row.industry }}</template>
           </el-table-column>
-          <el-table-column label="接待客服" prop="staff" min-width="108" class-name="mono" show-overflow-tooltip />
+          <el-table-column label="绑定客服" prop="staff" min-width="108" class-name="mono" show-overflow-tooltip />
           <el-table-column label="渠道编号" prop="channel" min-width="140" class-name="mono" show-overflow-tooltip />
           <el-table-column label="客户群" prop="groupId" min-width="116" class-name="mono" show-overflow-tooltip />
           <el-table-column label="渠道状态" width="94">

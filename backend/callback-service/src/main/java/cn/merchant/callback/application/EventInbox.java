@@ -96,9 +96,10 @@ public class EventInbox {
                 var fields = config.fields(config.decrypt(row.signature(), row.timestamp(), row.nonce(), row.cipher()));
                 if ("change_external_chat".equals(fields.get("Event"))) {
                     String groupId = fields.get("ChatId");
-                    outcome = "dismiss".equals(fields.get("ChangeType")) ? "IGNORED" : events.group(key, groupId);
+                    boolean dismiss = "dismiss".equals(fields.get("ChangeType"));
+                    outcome = dismiss ? events.dismiss(key, groupId, fields.get("CreateTime")) : events.group(key, groupId);
                     // Vendor membership can lag the notification. Re-read only groups inside the pilot.
-                    long delay = row.groupCheckDelay(outcome);
+                    long delay = dismiss ? 0 : row.groupCheckDelay(outcome);
                     if (delay > 0) {
                         reschedule(key, row.attempt(), delay);
                         return;

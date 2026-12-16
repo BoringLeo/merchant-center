@@ -95,6 +95,8 @@ export interface Conversion {
   industry: string
   industryName: string
   staff: string
+  staffName?: string
+  relationStatus?: string
   channel: string
   groupId: string
 }
@@ -133,6 +135,7 @@ export interface IndustryDraft {
 
 export interface Industry extends IndustryDraft {
   codeLockReason?: string
+  groupDismissed?: boolean
   staffCount?: number
   welcomeText: string
   welcomeImage: string | null
@@ -140,6 +143,8 @@ export interface Industry extends IndustryDraft {
 }
 
 export interface WelcomeSettings {
+  industries?: Industry[] | null
+  staff?: StaffOption[] | null
   staffDefaults?: { staffId: string; enabled: boolean; parts: string[]; version: number }[] | null
   bindings?: { industryCode: string; staffId: string }[]
   available: boolean

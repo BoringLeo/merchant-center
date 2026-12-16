@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 public interface IndustryMapper {
     record Row(String code, String name, String pitch, String welcomeText, String welcomeImage,
                String staff, String groupId, boolean enabled, int version, long claimSequence,
-               boolean channel, boolean promotion, boolean override, Integer staffCount) {}
+               boolean channel, boolean promotion, boolean override, Integer staffCount, boolean groupDismissed) {}
 
     List<String> tables();
     List<Row> select(@Param("code") String code, @Param("deletions") boolean deletions,

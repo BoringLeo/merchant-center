@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.admin.infrastructure.persistence.mapper.StaffMapper">
+  <select id="options" resultType="cn.merchant.admin.domain.gateway.StaffRoster$Option">
+    SELECT staff_id,display_name FROM mc_staff WHERE active=1 ORDER BY display_name,staff_id
+  </select>
+  <select id="activeCount" resultType="long">
+    SELECT COUNT(*) FROM mc_staff WHERE active=1 AND staff_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+  <update id="deactivate">
+    UPDATE mc_staff SET active=0,synced_at=CURRENT_TIMESTAMP(3) WHERE active=1
+  </update>
+  <insert id="upsert">
+    INSERT INTO mc_staff (staff_id,display_name,active,synced_at) VALUES
+    <foreach collection="staff" item="person" separator=",">
+      (#{person.id},#{person.name},1,CURRENT_TIMESTAMP(3))
+    </foreach>
+    ON DUPLICATE KEY UPDATE
+      display_name=IF(VALUES(display_name)=staff_id,display_name,VALUES(display_name)),
+      active=1,synced_at=CURRENT_TIMESTAMP(3)
+  </insert>
+</mapper>

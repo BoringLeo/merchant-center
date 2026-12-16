@@ -1,13 +1,14 @@
 package cn.merchant.promoter.domain.gateway;
 
 import cn.merchant.promoter.domain.Problem;
+import java.util.List;
 
 public interface WechatGateway {
     String appId();
     String authorizeUrl(String state);
     Identity exchange(String code);
-    Contact createContact(String state, String staff);
-    Contact confirmedContact(String state, String staff, String configId);
+    Contact createContact(String state, List<String> staff);
+    Contact confirmedContact(String state, List<String> staff, String configId);
 
     static class SafeRetry extends Problem {
         public SafeRetry(int status, String message) { super(status, message); }

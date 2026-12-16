@@ -3,6 +3,8 @@ package cn.merchant.promoter.domain;
 import java.util.Arrays;
 
 public record Welcome(String text, String image) {
+    public record Staff(String id, Welcome welcome) {}
+
     public record Rule(boolean enabled, String[] parts) {
         public Welcome apply(Welcome fallback) {
             if (!enabled) return new Welcome("", "");

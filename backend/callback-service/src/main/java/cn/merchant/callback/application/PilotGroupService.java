@@ -36,7 +36,12 @@ public class PilotGroupService {
             throw new IllegalStateException("请检查试点库、企业和已冻结的客服及客户群范围。");
         }
         var selected = ways.industry(industry).filter(row -> row.eligible(staff, group))
-                .orElseThrow(() -> new IllegalStateException("请先启用单客服行业并核对群、欢迎语。"));
+                .orElseThrow(() -> new IllegalStateException("请先启用行业并核对客服、客户群和欢迎语。"));
+        for (String member : selected.staffIds().split(",", -1)) {
+            if (!baseline.covers(member.trim(), group)) {
+                throw new IllegalStateException("请先为行业全部接待客服和目标群采集试点基线。");
+            }
+        }
         String key = Keys.hash("group-join-way", corp, group);
         var previous = ways.config(key);
         selected.checkImage(previous.map(Config::image).orElse(null));

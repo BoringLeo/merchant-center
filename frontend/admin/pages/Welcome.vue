@@ -1,59 +1,35 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { errorMessage, request } from '../api'
 import { filterStaff } from '../components/welcomeRules'
 import WelcomeDefaults from '../components/WelcomeDefaults.vue'
 import WelcomeTemplates from '../components/WelcomeTemplates.vue'
 import WelcomeEditor from '../components/WelcomeEditor.vue'
-import type { Industry, StaffOption, WelcomeSettings } from '../models'
+import type { Industry, WelcomeSettings } from '../models'
 
 const props = defineProps<{ items: Industry[]; data: WelcomeSettings; busy: boolean }>()
 const emit = defineEmits<{ saved: []; editing: [value: boolean] }>()
 const managingTemplates = ref(false)
 const templates = shallowRef(props.data.templates)
-const staff = shallowRef<StaffOption[]>([])
-const loading = ref(false)
-const problem = ref('')
+const staff = computed(() => props.data.staff ?? [])
 const query = ref('')
 const page = ref(1)
 const limit = 15
 const selected = ref<string[]>([])
 const code = ref('')
+const dismissed = computed(() => props.items.filter(item => item.groupDismissed).map(item => item.name))
 const industry = computed(() => props.items.find(item => item.code === code.value))
-const locked = computed(() => loading.value || props.busy)
+const locked = computed(() => props.busy)
 const editor = shallowRef<{ accounts: string[]; data: WelcomeSettings; items: Industry[] }>()
-let pending: AbortController | undefined
-
-async function load() {
-  pending?.abort()
-  const controller = pending = new AbortController()
-  loading.value = true
-  problem.value = ''
-  selected.value = []
-  page.value = 1
-  try {
-    const options = await request<StaffOption[]>('staff-options', { signal: controller.signal })
-    if (!controller.signal.aborted) staff.value = options
-  } catch (error) {
-    if (!controller.signal.aborted) {
-      staff.value = []
-      problem.value = errorMessage(error)
-    }
-  } finally {
-    if (!controller.signal.aborted) loading.value = false
-  }
-}
-
 watch(() => props.data, data => {
   templates.value = data.templates
-  void load()
-}, { immediate: true })
+  selected.value = []
+  page.value = 1
+})
 watch(() => props.items, items => {
   if (!industry.value) code.value = (items.find(item => item.enabled) ?? items[0])?.code ?? ''
 }, { immediate: true })
 watch(query, () => { selected.value = []; page.value = 1 })
-onBeforeUnmount(() => pending?.abort())
 
 const visible = computed(() => filterStaff(staff.value, query.value))
 const rows = computed(() => visible.value.slice((page.value - 1) * limit, page.value * limit))
@@ -112,8 +88,7 @@ function close(saved: boolean) {
           批量配置话术{{ selected.length ? '（' + selected.length + '）' : '' }}
         </el-button>
       </div>
-      <div v-if="problem" role="alert" class="error">{{ problem }} <button class="link" @click="load">重试</button></div>
-      <el-table :key="page" height="100%" :scrollbar-tabindex="0" v-else v-loading="loading" :data="rows" row-key="id" :empty-text="query ? '没有符合条件的客服' : '暂无可用的企微客服账号'">
+      <el-table :key="page" height="100%" :scrollbar-tabindex="0" :data="rows" row-key="id" :empty-text="query ? '没有符合条件的客服' : '暂无可用客服，请核对企微配置及最近一次同步结果'">
         <el-table-column width="46" align="center">
           <template #header>
             <el-checkbox aria-label="全选本页" :model-value="all" :indeterminate="count > 0 && !all"
@@ -147,6 +122,9 @@ function close(saved: boolean) {
     </section>
     <WelcomeTemplates v-if="managingTemplates" :templates="templates" @updated="templates = $event"
                       @close="managingTemplates = false" />
+    <p v-if="dismissed.length" class="error" role="alert">
+      {{ dismissed.join('、') }}的目标群已解散，自动欢迎已暂停。请在「行业默认欢迎设置」更换或清空客户群，再重新领码。
+    </p>
     <details v-if="industry" class="panel defaults">
       <summary>行业默认欢迎设置</summary>
       <div class="row">

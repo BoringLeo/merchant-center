@@ -96,7 +96,7 @@ async function remove(entry: Template) {
           <el-input v-model="draft.name" :maxlength="64" show-word-limit aria-label="模板名称" required
                     placeholder="填写模板名称" :disabled="busy" />
         </label>
-        <WelcomeMessages v-model="draft.parts" title="模板消息" :locked="busy" />
+        <WelcomeMessages v-model="draft.parts" title="欢迎语段落" :locked="busy" />
       </div>
     </template>
     <template v-else>

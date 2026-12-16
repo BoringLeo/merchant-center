@@ -1,6 +1,7 @@
 package cn.merchant.admin.domain;
 
 import cn.merchant.common.domain.BusinessException;
+import cn.merchant.admin.domain.gateway.StaffRoster;
 import java.util.*;
 import static cn.merchant.common.domain.BusinessException.invalid;
 
@@ -17,7 +18,8 @@ public final class Welcome {
     public record StaffBatch(List<Target> accounts, Boolean enabled, List<String> parts, Boolean reset) {}
     public record Binding(String industryCode, String staffId) {}
     public record Snapshot(boolean available, List<Template> templates, List<Rule> overrides,
-                    List<StaffRule> staffDefaults, List<Binding> bindings) {}
+                    List<StaffRule> staffDefaults, List<Binding> bindings,
+                    List<Industry> industries, List<StaffRoster.Option> staff) {}
 
     public static String templateName(Template input) {
         String name = input == null ? "" : Objects.toString(input.name(), "").strip();

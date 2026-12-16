@@ -21,6 +21,7 @@ export interface Channel {
   channelKey: string
   industryCode: string
   staffId: string
+  staffCount?: number
   qrUrl: string
   demo?: boolean
 }

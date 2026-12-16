@@ -29,8 +29,8 @@ export function welcomeCatalog(items: Industry[], data: WelcomeSettings) {
 
 export function validateParts(parts: string[], required: boolean) {
   if (!required && parts.every(part => !part.trim())) return ''
-  if (!parts.length || parts.length > 10) return '请配置 1 至 10 条消息。'
-  if (parts.some(part => !part.trim())) return '请填写每条消息，或删除空白消息。'
+  if (!parts.length || parts.length > 10) return '请配置 1 至 10 段欢迎语。'
+  if (parts.some(part => !part.trim())) return '请填写每段欢迎语，或删除空白段落。'
   if (parts.join('\n').length > 1000) return '合并后的文字含换行不能超过 1000 个字符。'
   return ''
 }

@@ -26,8 +26,10 @@ public class MyBatisPromotionGateway implements PromotionGateway {
         return groups.values().stream().map(rows -> {
             Row row = rows.getFirst();
             var people = rows.stream().map(Row::member).filter(Objects::nonNull).map(b -> new String(b, UTF_8)).toList();
+            var names = rows.stream().filter(r -> r.name() != null)
+                    .collect(Collectors.toMap(r -> new String(r.member(), UTF_8), Row::name));
             return new Promotion(Long.toString(row.id()), Promotion.displayCode(row.id()), row.industryCode(), people,
-                    row.pitch(), row.friends(), row.defaultFor() != null, row.version());
+                    row.pitch(), row.friends(), row.defaultFor() != null, row.version(), names);
         }).toList();
     }
 

@@ -2,10 +2,11 @@ package cn.merchant.admin.domain;
 
 import cn.merchant.common.domain.BusinessException;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 public record Promotion(String id, String code, String industryCode, List<String> staffIds, String pitch,
-                        long friends, boolean isDefault, int version) {
+                        long friends, boolean isDefault, int version, Map<String,String> staffNames) {
     public static String displayCode(long id) { return String.format(Locale.ROOT, "QR-IND-%03d", id); }
 
     public void checkVersion(Integer expected) {

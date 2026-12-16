@@ -33,7 +33,8 @@
            WHERE p.industry_code=i.code AND p.deleted_at IS NULL)
         </when>
         <otherwise>NULL</otherwise>
-      </choose> AS staff_count
+      </choose> AS staff_count,
+      EXISTS (SELECT 1 FROM mc_group_state g WHERE g.group_id=i.group_id AND g.dismissed_at IS NOT NULL) AS group_dismissed
     FROM mc_industry i
     <where>
       <if test="code != null">i.code=#{code}</if>
@@ -43,7 +44,7 @@
   </select>
   <sql id="lockedColumns">
     <include refid="columns"/>, FALSE AS has_channel, FALSE AS has_promotion,
-    FALSE AS has_override, NULL AS staff_count
+    FALSE AS has_override, NULL AS staff_count, FALSE AS group_dismissed
   </sql>
   <select id="lock" resultType="cn.merchant.admin.infrastructure.persistence.mapper.IndustryMapper$Row">
     SELECT <include refid="lockedColumns"/> FROM mc_industry i WHERE i.code=#{code} FOR UPDATE

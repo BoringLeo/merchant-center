@@ -25,11 +25,11 @@ public class ConversionService {
 
     public record Conversion(String type, Instant at, String merchant, String merchantName, String promoter,
                              String promoterName, String industry, String industryName, String staff,
-                             String channel, String groupId) {
+                             String channel, String groupId, String staffName, String relationStatus) {
         static Conversion from(Fact row) {
             return new Conversion(row.type(), row.at(), Masking.mask(row.merchantKey()), row.merchantName(),
                     row.promoter(), row.promoterName(), row.industry(), row.industryName(), row.staff(),
-                    row.channel(), row.groupId());
+                    row.channel(), row.groupId(), row.staffName(), row.relationStatus());
         }
     }
     public record ConversionPage(Instant asOf, long friends, long joined, List<Conversion> items, boolean hasMore) {}

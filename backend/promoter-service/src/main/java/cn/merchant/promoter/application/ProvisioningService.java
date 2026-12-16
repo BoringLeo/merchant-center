@@ -21,7 +21,7 @@ public class ProvisioningService {
 
     String provision(Channel channel) {
         String key = channel.key();
-        String staff = channel.staffId();
+        var staff = channel.staffIds();
         if (Channel.READY.equals(channel.status())) {
             // A read failure never authorizes a second add_contact_way.
             return wechat.confirmedContact(key, staff, channel.configId()).qrUrl();
@@ -52,7 +52,7 @@ public class ProvisioningService {
         var channel = channels.find(key).orElseThrow(() -> new Problem(404, "没有该渠道签发记录。"));
         String candidate = channel.recoveryId(configId);
         if (Channel.READY.equals(channel.status())) return;
-        var verified = wechat.confirmedContact(key, channel.staffId(), candidate);
+        var verified = wechat.confirmedContact(key, channel.staffIds(), candidate);
         if (!channels.markReady(key, channel.status(), channel.configId(), verified.configId())) throw Channel.changed();
         telemetry.log("claim.reconciled", "INFO", key, "platform=wecom action=confirmed-existing-channel");
     }

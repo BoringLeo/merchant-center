@@ -74,13 +74,15 @@
     </select>
 
     <select id="activities" resultType="cn.merchant.admin.domain.gateway.PromoterAccountGateway$Activity">
-        SELECT f.merchant_key, m.display_name, c.staff_id,
+        SELECT f.merchant_key, m.display_name, COALESCE(fs.staff_id, c.staff_id) AS staff,
                <choose>
                    <when test="filter.joined">j.group_id</when>
                    <otherwise>''</otherwise>
                </choose> AS group_id,
-               <include refid="activityTime"/> AS at_time
+               <include refid="activityTime"/> AS at_time, s.display_name AS staff_name
         <include refid="activitySource"/>
+        LEFT JOIN mc_friend_staff fs ON fs.merchant_key = f.merchant_key
+        LEFT JOIN mc_staff s ON s.staff_id = COALESCE(fs.staff_id, c.staff_id)
         LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key
         <include refid="activityScope"/>
         ORDER BY at_time DESC, f.merchant_key

@@ -20,7 +20,7 @@ public class MyBatisIndustryGateway implements IndustryGateway {
         var refs = new Industry.References(row.claimSequence(), row.channel(), row.promotion(), row.override());
         return new Industry(row.code(), row.name(), row.pitch(), row.welcomeText(), row.welcomeImage(), people,
                 row.groupId(), row.enabled(), row.version(), row.staffCount() == null ? people.size() : row.staffCount(),
-                refs.lockReason(row.staff(), row.pitch(), row.groupId(), row.welcomeText(), row.welcomeImage()));
+                refs.lockReason(row.staff(), row.pitch(), row.groupId(), row.welcomeText(), row.welcomeImage()), row.groupDismissed());
     }
 
     public boolean supportsDeletion() { return mapper.tables().contains("mc_industry_deleted"); }
@@ -57,7 +57,7 @@ public class MyBatisIndustryGateway implements IndustryGateway {
         try {
             mapper.create(code, fields.name(), fields.pitch(), fields.staff(), fields.enabled());
         } catch (DuplicateKeyException duplicate) {
-            throw duplicateCode();
+            throw new BusinessException(409, "生成的行业编码已被使用，请重新保存。");
         }
     }
 

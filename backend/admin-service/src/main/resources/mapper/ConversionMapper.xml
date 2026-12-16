@@ -8,7 +8,8 @@
     SELECT code, name FROM mc_industry ORDER BY code
   </select>
   <select id="staff" resultType="string">
-    SELECT DISTINCT staff_id FROM mc_channel ORDER BY staff_id
+    SELECT staff_id FROM mc_channel WHERE staff_id &lt;&gt; ''
+    UNION SELECT staff_id FROM mc_channel_staff ORDER BY staff_id
   </select>
   <select id="profilesInstalled" resultType="boolean">
     SELECT COUNT(*) FROM information_schema.tables
@@ -30,6 +31,7 @@
       <include refid="qualifiedJoins"/>
     ) fact
     JOIN mc_channel c ON c.channel_key = fact.channel_key
+    LEFT JOIN mc_friend_staff fs ON fs.merchant_key = fact.merchant_key
     JOIN mc_promoter p ON p.id = c.promoter_id
     JOIN mc_industry i ON i.code = c.industry_code
   </sql>
@@ -38,7 +40,7 @@
     <if test="filter.window.endExclusive != null">AND fact.at_time &lt; #{filter.window.endExclusive}</if>
     <if test="filter.promoter != null">AND c.promoter_id = #{filter.promoter}</if>
     <if test="filter.industry != null">AND c.industry_code = #{filter.industry}</if>
-    <if test="filter.staff != null">AND c.staff_id = #{filter.staff}</if>
+    <if test="filter.staff != null">AND COALESCE(fs.staff_id, c.staff_id) = #{filter.staff}</if>
   </sql>
   <select id="totals" resultType="cn.merchant.admin.domain.gateway.ConversionGateway$Totals">
     SELECT COUNT(CASE WHEN kind = 'friend' THEN 1 END), COUNT(CASE WHEN kind = 'joined' THEN 1 END)
@@ -51,8 +53,15 @@
       <when test="profiles">COALESCE(m.display_name, '')</when>
       <otherwise>''</otherwise>
     </choose> AS merchant_name,
-    c.promoter_id, p.display_name, c.industry_code, i.name, c.staff_id, c.channel_key, fact.group_id
+    c.promoter_id, p.display_name, c.industry_code, i.name,
+    COALESCE(fs.staff_id, c.staff_id) AS staff, c.channel_key, fact.group_id, s.display_name AS staff_name,
+    CASE WHEN fact.kind = 'friend' THEN cr.relation_status ELSE gr.relation_status END AS relation_status
     <include refid="facts"/>
+    LEFT JOIN mc_staff s ON s.staff_id = COALESCE(fs.staff_id, c.staff_id)
+    LEFT JOIN mc_contact_relation cr ON fact.kind = 'friend' AND cr.merchant_key = fact.merchant_key
+      AND cr.staff_id = COALESCE(fs.staff_id, c.staff_id)
+    LEFT JOIN mc_group_relation gr ON fact.kind = 'joined' AND gr.merchant_key = fact.merchant_key
+      AND gr.group_id = fact.group_id
     <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = fact.merchant_key</if>
     <include refid="scope"/>
     <if test="type != ''">AND fact.kind = #{type}</if>

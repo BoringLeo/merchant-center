@@ -1,5 +1,6 @@
 package cn.merchant.promoter.infrastructure.wechat;
 
+import cn.merchant.promoter.domain.Channel;
 import cn.merchant.promoter.domain.Problem;
 import cn.merchant.promoter.domain.gateway.WechatGateway;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -12,8 +13,10 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -99,14 +102,16 @@ public class WechatClient implements WechatGateway {
         tokenRefresh = Instant.now().plusSeconds(Math.max(1, result.path("expires_in").asInt(7200) - 180));
         return token;
     }
-    static Map<String,Object> contactRequest(String state, String staff) {
-        // A channel may rotate between staff, but one contact QR always points to a single employee.
-        if (staff == null || staff.isBlank() || staff.contains(",") || staff.contains("，"))
-            throw new Problem(409,"请为客服二维码指定一名有效成员。");
-        return Map.of("type", 1, "scene", 2, "user", List.of(staff), "state", state, "is_temp", false);
+    static Map<String,Object> contactRequest(String state, List<String> staff) {
+        if (staff == null || staff.isEmpty() || staff.stream().anyMatch(id ->
+                id == null || id.isBlank() || id.length() > 64 || id.matches("(?sU).*[\\s,，].*"))
+                || Set.copyOf(staff).size() != staff.size())
+            throw new Problem(409, "请为客服二维码指定有效且不重复的成员。");
+        Channel.requireStaffLimit(staff.size());
+        return Map.of("type", staff.size() == 1 ? 1 : 2, "scene", 2, "user", staff, "state", state, "is_temp", false);
     }
     @Override
-    public Contact createContact(String state, String staff) {
+    public Contact createContact(String state, List<String> staff) {
         var args = contactRequest(state, staff);
         String token;
         try { token = token(); } catch (Problem failure) { throw new SafeRetry(failure.status, failure.getMessage()); }
@@ -125,16 +130,20 @@ public class WechatClient implements WechatGateway {
         return new Contact(configId,null);
     }
     @Override
-    public Contact confirmedContact(String state, String staff, String configId) {
+    public Contact confirmedContact(String state, List<String> staff, String configId) {
         JsonNode remote = call("https://qyapi.weixin.qq.com/cgi-bin/externalcontact/get_contact_way?access_token="
                 + encoded(token()),Map.of("config_id",configId)).path("contact_way");
         return verifyContact(remote,state,staff,configId);
     }
-    static Contact verifyContact(JsonNode remote, String state, String staff, String configId) {
-        JsonNode staffList=remote.path("user");
+    static Contact verifyContact(JsonNode remote, String state, List<String> staff, String configId) {
+        JsonNode users = remote.path("user");
+        Set<String> actual = new HashSet<>();
+        for (JsonNode user : users) {
+            if (user.isTextual()) actual.add(user.textValue());
+        }
         if (!configId.equals(remote.path("config_id").asText()) || !state.equals(remote.path("state").asText())
-                || remote.path("type").asInt()!=1 || remote.path("scene").asInt()!=2
-                || !staffList.isArray() || staffList.size()!=1 || !staff.equals(staffList.get(0).asText()))
+                || remote.path("type").asInt() != (staff.size() == 1 ? 1 : 2) || remote.path("scene").asInt() != 2
+                || !users.isArray() || users.size() != staff.size() || !actual.equals(Set.copyOf(staff)))
             throw new Problem(409,"企微渠道与本地签发记录不一致，已保留原状态。");
         return new Contact(configId,qrUrl(remote));
     }

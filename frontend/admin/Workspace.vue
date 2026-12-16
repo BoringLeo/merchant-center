@@ -137,9 +137,10 @@ async function fetchPage(signal: AbortSignal, start: number, until: string): Pro
     case 'industries':
       return { kind, data: await request<Industry[]>('industries', { signal }) }
     case 'welcome': {
-      // Read the version before the overrides so a concurrent edit fails the version check.
-      const industries = await request<Industry[]>('industries', { signal })
-      return { kind, industries, data: await welcomeSettings({ signal }) }
+      const data = await welcomeSettings({ signal })
+      if (!Array.isArray(data.industries) || !Array.isArray(data.staff))
+        throw new Error('未获取到客服名单或行业配置，请确认运营服务已升级。')
+      return { kind, industries: data.industries, data }
     }
     case 'promoters':
       return { kind }

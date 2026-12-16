@@ -2,16 +2,41 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper">
   <select id="channel" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$ChannelRow">
-    SELECT c.channel_key, c.staff_id, c.group_id, c.welcome_snapshot, i.welcome_text,
-           c.welcome_image_snapshot, c.provision_status
+    SELECT c.channel_key, COALESCE(s.staff_id,c.staff_id), c.group_id,
+           IF(s.staff_id IS NULL,c.welcome_snapshot,s.welcome_snapshot), i.welcome_text,
+           IF(s.staff_id IS NULL,c.welcome_image_snapshot,s.welcome_image_snapshot), c.provision_status
       FROM mc_channel c JOIN mc_industry i ON i.code = c.industry_code
+      LEFT JOIN mc_channel_staff s ON s.channel_key=c.channel_key
      WHERE c.channel_key = #{key}
+       AND COALESCE(s.staff_id,c.staff_id) = COALESCE(#{staff},NULLIF(c.staff_id,''))
   </select>
 
   <insert id="addFriend">
     INSERT INTO mc_friend(merchant_key, channel_key, added_at)
     VALUES(#{merchant}, #{channel}, #{added})
   </insert>
+
+  <insert id="addFriendStaff">
+    INSERT INTO mc_friend_staff(merchant_key, staff_id) VALUES(#{merchant}, #{staff})
+  </insert>
+
+  <!-- 企微事件精度为秒。同秒删除优先，防止重放的添加把已删除关系恢复。 -->
+  <insert id="recordContact">
+    INSERT INTO mc_contact_relation(merchant_key, staff_id, relation_status, changed_at)
+    VALUES(#{merchant}, #{staff}, #{change}, #{at})
+    ON DUPLICATE KEY UPDATE
+      relation_status = IF(changed_at &lt; #{at} OR (changed_at = #{at} AND relation_status IN ('ACTIVE','UNKNOWN')),
+                           #{change}, relation_status),
+      changed_at = GREATEST(changed_at, #{at})
+  </insert>
+  <update id="restoreContact">
+    UPDATE mc_contact_relation SET relation_status='ACTIVE', changed_at=#{at}
+     WHERE merchant_key=#{merchant} AND staff_id=#{staff} AND changed_at &lt; #{at}
+  </update>
+  <select id="wasDeleted" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM mc_contact_relation WHERE merchant_key=#{merchant} AND staff_id=#{staff}
+       AND relation_status IN ('STAFF_DELETED','CUSTOMER_DELETED') AND changed_at &gt;= #{at}
+  </select>
 
   <select id="lockFriend" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$FriendRow">
     SELECT f.channel_key, c.group_id, f.added_at
@@ -25,6 +50,11 @@
     VALUES(#{merchant}, #{groupId}, #{joined})
   </insert>
 
+  <insert id="addJoinedRelation">
+    INSERT INTO mc_group_relation(merchant_key, group_id, relation_status, changed_at)
+    VALUES(#{merchant}, #{groupId}, 'JOINED', #{joined})
+  </insert>
+
   <select id="waiting" resultType="string">
     SELECT f.merchant_key FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
       LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
@@ -34,12 +64,50 @@
   <select id="groupsWithPendingMembers" resultType="string">
     SELECT DISTINCT c.group_id FROM mc_channel c JOIN mc_friend f ON f.channel_key = c.channel_key
       LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
-     WHERE c.provision_status = #{status} AND c.group_id IS NOT NULL AND j.merchant_key IS NULL
+      LEFT JOIN mc_group_state g ON g.group_id=c.group_id
+     WHERE g.dismissed_at IS NULL AND c.provision_status = #{status} AND c.group_id IS NOT NULL AND j.merchant_key IS NULL
   </select>
 
   <select id="channelCount" resultType="long">
     SELECT COUNT(*) FROM mc_channel WHERE group_id = #{groupId}
   </select>
+  <select id="dismissed" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM mc_group_state WHERE group_id=#{groupId} AND dismissed_at IS NOT NULL
+  </select>
+
+  <!-- 在同一事务内锁住群状态。成员列表在事务外获取，仅较新的完整快照能够写回。 -->
+  <insert id="reserveGroup">
+    INSERT INTO mc_group_state(group_id) VALUES(#{groupId})
+    ON DUPLICATE KEY UPDATE group_id=mc_group_state.group_id
+  </insert>
+  <update id="beginSnapshot">
+    UPDATE mc_group_state SET checked_at=#{requestedAt}
+     WHERE group_id=#{groupId} AND dismissed_at IS NULL
+       AND (checked_at IS NULL OR checked_at &lt; #{requestedAt})
+  </update>
+  <sql id="currentMembership">
+    <choose>
+      <when test="current.isEmpty()">'LEFT'</when>
+      <otherwise>
+        IF(merchant_key IN <foreach collection="current" item="id" open="(" separator="," close=")">#{id}</foreach>,
+           'JOINED','LEFT')
+      </otherwise>
+    </choose>
+  </sql>
+  <update id="reconcile">
+    UPDATE mc_group_relation
+       SET relation_status=<include refid="currentMembership"/>, changed_at=#{requestedAt}
+     WHERE group_id=#{groupId} AND relation_status &lt;&gt; <include refid="currentMembership"/>
+  </update>
+  <update id="dismiss">
+    UPDATE mc_group_state SET dismissed_at=#{at}
+     WHERE group_id=#{groupId} AND dismissed_at IS NULL
+  </update>
+  <update id="dismissMembers">
+    UPDATE mc_group_relation SET relation_status='DISMISSED', changed_at=#{at}
+     WHERE group_id=#{groupId} AND relation_status IN ('JOINED','UNKNOWN')
+  </update>
+
   <select id="profileCount" resultType="int">
     SELECT COUNT(*) FROM mc_merchant_profile WHERE merchant_key = #{merchant}
   </select>

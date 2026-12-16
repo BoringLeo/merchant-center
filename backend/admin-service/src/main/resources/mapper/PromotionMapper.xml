@@ -10,9 +10,10 @@
     WHERE p.industry_code=#{code} AND p.deleted_at IS NULL ORDER BY s.staff_id
   </select>
   <select id="select" resultType="cn.merchant.admin.infrastructure.persistence.mapper.PromotionMapper$Row">
-    SELECT p.id,p.industry_code,p.pitch,p.default_for,p.version,s.staff_id,COALESCE(f.friends,0) AS friends
+    SELECT p.id,p.industry_code,p.pitch,p.default_for,p.version,s.staff_id,COALESCE(f.friends,0) AS friends,u.display_name
     FROM mc_promotion p
     LEFT JOIN mc_promotion_staff s ON s.promotion_id=p.id
+    LEFT JOIN mc_staff u ON u.staff_id=s.staff_id AND u.active=1
     LEFT JOIN (SELECT cp.promotion_id,COUNT(*) AS friends FROM mc_channel_promotion cp
         JOIN mc_friend f ON f.channel_key=cp.channel_key GROUP BY cp.promotion_id) f ON f.promotion_id=p.id
     WHERE p.deleted_at IS NULL

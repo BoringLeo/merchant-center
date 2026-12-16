@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { errorMessage, request } from '../api'
 import { num } from '../format'
-import type { PromoterDetails, StaffOption } from '../models'
+import type { PromoterDetails } from '../models'
 import { useNarrowScreen } from '../useNarrowScreen'
 import { usePromoterPage, minute, phoneText, type Account, type Page } from './usePromoterPage'
 import PromoterPagination from './PromoterPagination.vue'
@@ -11,6 +11,7 @@ interface Detail {
   merchant: string
   merchantName: string | null
   staff: string
+  staffName?: string
   groupId: string
   at: string
 }
@@ -37,12 +38,6 @@ function select(next: 'friend' | 'joined') {
   else void load()
 }
 
-const staffNames = shallowRef(new Map<string, string>())
-const directory = new AbortController()
-request<StaffOption[]>('staff-options', { signal: directory.signal }).then(rows => {
-  staffNames.value = new Map(rows.map(staff => [staff.id, staff.name]))
-}).catch(() => { /* The saved staff account remains visible if the directory is unavailable. */ })
-
 const channelsOpen = ref(false)
 const details = shallowRef<PromoterDetails>()
 const channelsError = ref('')
@@ -61,7 +56,7 @@ async function channels() {
     if (!signal.aborted) channelsError.value = errorMessage(reason)
   }
 }
-onBeforeUnmount(() => { pending?.abort(); directory.abort() })
+onBeforeUnmount(() => { pending?.abort() })
 </script>
 
 <template>
@@ -110,7 +105,7 @@ onBeforeUnmount(() => { pending?.abort(); directory.abort() })
             <span>{{ row.merchantName || '商家 ' + row.merchant }}</span>
           </div>
           <div v-if="narrow" class="record">
-            <span>添加企微账号　{{ staffNames.get(row.staff) || row.staff }}</span>
+            <span>添加企微账号　{{ row.staffName || row.staff }}</span>
             <span v-if="!friend">客户群　{{ row.groupId }}</span>
             <span>{{ friend ? '添加时间' : '进群时间' }}　{{ minute(row.at) }}</span>
           </div>
@@ -118,7 +113,7 @@ onBeforeUnmount(() => { pending?.abort(); directory.abort() })
       </el-table-column>
       <template v-if="!narrow">
         <el-table-column label="添加企微账号" min-width="140">
-          <template #default="{ row }">{{ staffNames.get(row.staff) || row.staff }}</template>
+          <template #default="{ row }">{{ row.staffName || row.staff }}</template>
         </el-table-column>
         <el-table-column v-if="!friend" label="客户群" prop="groupId" min-width="130" />
         <el-table-column :label="friend ? '添加时间' : '进群时间'" align="right" min-width="156">
@@ -135,8 +130,8 @@ onBeforeUnmount(() => { pending?.abort(); directory.abort() })
       <el-table :data="details.channels" size="small" max-height="min(400px, 55dvh)" empty-text="暂无渠道记录">
         <el-table-column prop="key" label="渠道" min-width="145" />
         <el-table-column prop="industry" label="行业" min-width="82" />
-        <el-table-column label="接待客服" min-width="105">
-          <template #default="{ row }">{{ staffNames.get(row.staff) || row.staff }}</template>
+        <el-table-column label="绑定客服" min-width="105">
+          <template #default="{ row }">{{ row.staff }}</template>
         </el-table-column>
         <el-table-column prop="groupId" label="客户群" min-width="100" />
         <el-table-column label="创建时间" width="150">

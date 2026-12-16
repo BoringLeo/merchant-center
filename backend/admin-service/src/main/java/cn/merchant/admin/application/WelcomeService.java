@@ -1,6 +1,7 @@
 package cn.merchant.admin.application;
 
 import cn.merchant.admin.domain.gateway.WelcomeGateway;
+import cn.merchant.admin.domain.gateway.StaffRoster.Option;
 import static cn.merchant.admin.domain.Welcome.*;
 import cn.merchant.admin.domain.Industry;
 import cn.merchant.admin.domain.gateway.IndustryGateway;
@@ -39,14 +40,21 @@ public class WelcomeService {
 
     @Transactional(readOnly = true)
     public Snapshot read() {
-        return welcome.installed() ? snapshot() : new Snapshot(false, List.of(), List.of(), null, List.of());
+        if (!welcome.installed()) return new Snapshot(false, List.of(), List.of(), null, List.of(), List.of(), List.of());
+        // Read versions before overrides. A concurrent edit must fail its version check.
+        return snapshot(industries.visible(), directory.options());
     }
 
+    // Mutation responses only need settings. Never reload the roster for template edits.
     private Snapshot snapshot() {
+        return snapshot(null, null);
+    }
+
+    private Snapshot snapshot(List<Industry> catalog, List<Option> staff) {
         boolean deletions = industries.supportsDeletion();
         return new Snapshot(true, welcome.templates(), welcome.overrides(deletions),
                 welcome.staffInstalled() ? welcome.staffDefaults() : null,
-                promotions.installed() ? welcome.bindings(deletions) : List.of());
+                promotions.installed() ? welcome.bindings(deletions) : List.of(), catalog, staff);
     }
 
     private String lockTemplate(Template previous) {
@@ -95,6 +103,7 @@ public class WelcomeService {
         var parts = reset ? List.<String>of() : normalize(input.parts(), input.enabled());
         var industry = bindings.lock(code, input.version());
         var selected = recipients(input.staffIds(), bindings.assigned(industry.code(), industry.staffIds()));
+        if (!reset) directory.validate(input.staffIds());
         for (String id : selected) {
             welcome.removeOverride(industry.code(), id);
             if (!reset) welcome.addOverride(new Rule(industry.code(), id, input.enabled(), parts));

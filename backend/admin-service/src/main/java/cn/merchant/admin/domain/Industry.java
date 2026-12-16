@@ -8,7 +8,7 @@ import java.util.*;
 
 public record Industry(String code, String name, String pitch, String welcomeText, String welcomeImage,
                        List<String> staffIds, String groupId, boolean enabled, int version,
-                       int staffCount, String codeLockReason) {
+                       int staffCount, String codeLockReason, boolean groupDismissed) {
 
     public record Settings(String name, String pitch, List<String> people, boolean enabled) {
         public String staff() { return String.join(",", people); }
@@ -63,6 +63,7 @@ public record Industry(String code, String name, String pitch, String welcomeTex
             if (invalidId(id)) throw invalid("单个接待客服 ID 不能包含空白或逗号");
             if (!unique.add(id)) throw invalid("接待客服 ID 重复");
         }
+        if (unique.size() > 100) throw invalid("每个推广码最多绑定 100 名客服");
         String staff = String.join(",",unique);
         if (staff.length()>1000) throw invalid("客服 ID 列表过长");
         if (required && unique.isEmpty()) throw invalid("请选择接待客服");

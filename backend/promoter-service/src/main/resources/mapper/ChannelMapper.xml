@@ -5,21 +5,38 @@
     SELECT c.channel_key, c.industry_code, c.staff_id, c.group_id, c.config_version, c.provision_status, c.remote_config_id
     FROM mc_channel c
   </sql>
-  <select id="find" resultType="cn.merchant.promoter.domain.Channel">
+  <select id="find" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.ChannelMapper$ChannelRow">
     <include refid="channel"/> WHERE c.channel_key = #{key}
   </select>
-  <select id="lockClaim" resultType="cn.merchant.promoter.domain.Channel">
+  <select id="lockClaim" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.ChannelMapper$ChannelRow">
     <include refid="channel"/>
     JOIN mc_claim a ON a.channel_key = c.channel_key
     WHERE a.promoter_id = #{promoter} AND a.request_key = #{request}
     FOR UPDATE
   </select>
-  <select id="lockReusable" resultType="cn.merchant.promoter.domain.Channel">
+  <select id="lockReusable" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.ChannelMapper$ChannelRow">
     <include refid="channel"/>
-    WHERE c.promoter_id = #{promoter} AND c.industry_code = #{code} AND c.staff_id = #{staff}
+    <bind name="memberCount" value="staff.size()" />
+    WHERE c.promoter_id = #{promoter} AND c.industry_code = #{code}
       AND c.group_id = #{groupId} AND c.config_version = #{version}
+      <!-- A local roster sync can change availability without changing the promotion version.
+           Match the whole member set, never a subset or an old rotating single-member code. -->
+      AND (SELECT COUNT(*) FROM mc_channel_staff cs WHERE cs.channel_key = c.channel_key) = #{memberCount}
+      AND NOT EXISTS (
+        SELECT 1 FROM mc_channel_staff cs WHERE cs.channel_key = c.channel_key AND cs.staff_id NOT IN
+        <foreach collection="staff" item="id" open="(" separator="," close=")">#{id}</foreach>
+      )
     ORDER BY c.created_at, c.channel_key LIMIT 1 FOR UPDATE
   </select>
+  <select id="members" resultType="string">
+    SELECT staff_id FROM mc_channel_staff WHERE channel_key = #{key} ORDER BY staff_id
+  </select>
+  <insert id="insertStaff">
+    INSERT INTO mc_channel_staff (channel_key, staff_id, welcome_snapshot, welcome_image_snapshot) VALUES
+    <foreach collection="snapshots" item="person" separator=",">
+      (#{key}, #{person.id}, #{person.welcome.text}, #{person.welcome.image})
+    </foreach>
+  </insert>
   <insert id="insert">
     INSERT INTO mc_channel (channel_key, promoter_id, industry_code, staff_id, group_id, config_version,
                             request_key, welcome_snapshot, welcome_image_snapshot, provision_status)

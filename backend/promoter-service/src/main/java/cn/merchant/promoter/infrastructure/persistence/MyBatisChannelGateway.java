@@ -4,6 +4,7 @@ import cn.merchant.promoter.domain.Channel;
 import cn.merchant.promoter.domain.Welcome;
 import cn.merchant.promoter.domain.gateway.ChannelGateway;
 import cn.merchant.promoter.infrastructure.persistence.mapper.ChannelMapper;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
@@ -15,20 +16,35 @@ public class MyBatisChannelGateway implements ChannelGateway {
         this.mapper = mapper;
     }
 
+    private Optional<Channel> channel(ChannelMapper.ChannelRow row) {
+        if (row == null) return Optional.empty();
+        // Legacy codes have no child records. Their single staff_id stays valid for recovery.
+        var members = mapper.members(row.key());
+        if (members.isEmpty() && !row.staffId().isBlank()) members = List.of(row.staffId());
+        var saved = new Channel(row.key(), row.industryCode(), members, row.groupId(),
+                row.version(), row.status(), row.configId());
+        if (!saved.staffId().equals(row.staffId())) throw Channel.changed();
+        return Optional.of(saved);
+    }
+
     @Override public Optional<Channel> find(String key) {
-        return Optional.ofNullable(mapper.find(key));
+        return channel(mapper.find(key));
     }
 
     @Override public Optional<Channel> lockClaim(String promoter, String request) {
-        return Optional.ofNullable(mapper.lockClaim(promoter, request));
+        return channel(mapper.lockClaim(promoter, request));
     }
 
-    @Override public Optional<Channel> lockReusable(String promoter, String code, String staff, String groupId, int version) {
-        return Optional.ofNullable(mapper.lockReusable(promoter, code, staff, groupId, version));
+    @Override public Optional<Channel> lockReusable(String promoter, String code, List<String> staff,
+                                                    String groupId, int version) {
+        return channel(mapper.lockReusable(promoter, code, staff, groupId, version));
     }
 
-    @Override public void insert(Channel channel, String promoter, String request, Welcome welcome, Long promotionId) {
-        mapper.insert(channel, promoter, request, welcome);
+    @Override public void insert(Channel channel, String promoter, String request,
+                                 List<Welcome.Staff> snapshots, Long promotionId) {
+        var single = snapshots.size() == 1 ? snapshots.get(0).welcome() : new Welcome("", "");
+        mapper.insert(channel, promoter, request, single);
+        mapper.insertStaff(channel.key(), snapshots);
         if (promotionId != null) mapper.linkPromotion(channel.key(), promotionId);
     }
 

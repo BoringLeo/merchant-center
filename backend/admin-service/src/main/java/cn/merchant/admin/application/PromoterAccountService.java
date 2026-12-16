@@ -38,9 +38,9 @@ public class PromoterAccountService {
         }
     }
     public record Accounts(List<Account> items, long total, int page) {}
-    public record Detail(String merchant, String merchantName, String staff, String groupId, Instant at) {
+    public record Detail(String merchant, String merchantName, String staff, String groupId, Instant at, String staffName) {
         static Detail from(Activity row) {
-            return new Detail(Masking.mask(row.merchantKey()), row.merchantName(), row.staff(), row.groupId(), row.at());
+            return new Detail(Masking.mask(row.merchantKey()), row.merchantName(), row.staff(), row.groupId(), row.at(), row.staffName());
         }
     }
     public record Performance(List<Detail> items, long friends, long joined, long total, int page, Instant asOf) {}

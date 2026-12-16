@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS mc_promotion (
 CREATE TABLE IF NOT EXISTS mc_promotion_staff (
   promotion_id BIGINT NOT NULL COMMENT '推广配置编号',
   staff_id VARBINARY(256) NOT NULL COMMENT '企微成员 UserID，精确区分大小写',
-  sort_order INT NOT NULL COMMENT '客服轮换顺序，从 1 开始',
+  sort_order INT NOT NULL COMMENT '客服展示顺序，从 1 开始',
   PRIMARY KEY (promotion_id,staff_id),
   UNIQUE (promotion_id,sort_order),
   FOREIGN KEY (promotion_id) REFERENCES mc_promotion(id)

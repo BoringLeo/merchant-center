@@ -25,7 +25,7 @@ import cn.merchant.admin.domain.gateway.StaffRoster;
 import cn.merchant.common.domain.BusinessException;
 
 @Component
-public class WecomStaffRoster implements StaffRoster {
+public class WecomStaffRoster implements StaffRoster.Remote {
     private record Profile(String id, String name, boolean active, Instant expires) {}
     private static final String API = "https://qyapi.weixin.qq.com/cgi-bin/";
     private final Environment env;
@@ -46,6 +46,12 @@ public class WecomStaffRoster implements StaffRoster {
         this.env = env;
         this.clock = clock;
         this.get = get;
+    }
+
+    @Override
+    public boolean configured() {
+        return !env.getProperty("WECOM_CORP_ID", "").isBlank()
+                && !env.getProperty("WECOM_APP_SECRET", "").isBlank();
     }
 
     @Override
@@ -126,7 +132,7 @@ public class WecomStaffRoster implements StaffRoster {
         if (user.path("errcode").asInt(-1) != 0 || !id.equals(user.path("userid").asText())) {
             // Apps with customer-contact access may lack permission to read names.
             boolean active = user.path("errcode").asInt() != 60111 && (previous == null || previous.active());
-            return new Profile(id, id, active, now.plusSeconds(300));
+            return new Profile(id, previous == null ? id : previous.name(), active, now.plusSeconds(300));
         }
         String name = user.path("name").asText("").strip();
         boolean active = !user.has("status") || user.path("status").asInt(0) == 1;

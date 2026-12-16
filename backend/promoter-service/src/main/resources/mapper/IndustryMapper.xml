@@ -7,7 +7,7 @@
   </select>
   <sql id="industry">
     SELECT i.code, i.name, i.pitch, i.version, i.enabled, d.industry_code, i.staff_ids,
-           i.group_id, i.claim_seq, i.welcome_text, i.welcome_image,
+           i.group_id, i.welcome_text, i.welcome_image,
            <choose>
              <when test="promotions">p.id</when>
              <otherwise>NULL</otherwise>
@@ -27,13 +27,15 @@
   <select id="lock" resultType="string">
     SELECT code FROM mc_industry WHERE code = #{code} FOR UPDATE
   </select>
-  <update id="advance">
-    UPDATE mc_industry SET claim_seq = claim_seq + 1 WHERE code = #{code}
-  </update>
-  <select id="staffOverride" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$RuleRow">
-    SELECT enabled, parts_json FROM mc_welcome_override WHERE industry_code = #{code} AND staff_id = #{staff}
-  </select>
-  <select id="staffDefault" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$RuleRow">
-    SELECT enabled, parts_json FROM mc_welcome_staff WHERE staff_id = #{staff}
+  <!-- The current default promotion is projected onto mc_industry.staff_ids.
+       Load all active members and their effective rules together, including explicit opt-outs. -->
+  <select id="activeStaff" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$RuleRow">
+    SELECT s.staff_id, COALESCE(o.enabled, w.enabled) AS enabled, COALESCE(o.parts_json, w.parts_json) AS parts_json
+    FROM mc_staff s
+    LEFT JOIN mc_welcome_override o ON o.industry_code = #{code} AND o.staff_id = s.staff_id
+    LEFT JOIN mc_welcome_staff w ON w.staff_id = s.staff_id
+    WHERE s.active = 1 AND s.staff_id IN
+    <foreach collection="staff" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY s.staff_id
   </select>
 </mapper>

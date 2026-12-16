@@ -18,8 +18,9 @@ export function contactImage(channel: Channel, industry: string) {
   throw new Error('客服二维码地址无效，请联系运营。')
 }
 
-// 采用本次取码实际分配的企微成员 UserID。缺失时不使用渠道、群号或其他客服代替。
+// 仅单人码能在扫码前确定接待成员。
 export function contactStaffId(channel: Channel): string {
+  if ((channel.staffCount ?? 1) > 1) return '—'
   const id = typeof channel.staffId === 'string' ? channel.staffId.trim() : ''
   if (!id || id.length > 64 || /[\s,，:/?&#=]/.test(id) || id === channel.channelKey) return '—'
   return id

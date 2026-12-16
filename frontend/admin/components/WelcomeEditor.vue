@@ -92,7 +92,7 @@ function templatesUpdated(next: WelcomeSettings['templates']) {
 async function applyTemplate(name: string) {
   const template = templates.value.find(item => item.name === name)
   if (!template || locked.value) return
-  if (dirty.value && !await confirm('当前编辑的消息将被模板内容替换。', '使用此模板？', '替换消息')) return
+  if (dirty.value && !await confirm('当前编辑的话术将被模板内容替换。', '使用此模板？', '替换消息')) return
   activeTemplate.value = name
   parts.value = [...template.parts]
   problem.value = ''
@@ -188,18 +188,18 @@ async function save(reset = false) {
           <el-select :model-value="activeTemplate" :placeholder="templates.length ? '选择并套用模板' : '暂无模板'"
                      aria-label="话术模板" filterable :disabled="locked || !templates.length" @change="applyTemplate">
             <el-option v-for="item in templates" :key="item.name" :value="item.name"
-                       :label="item.name + '（' + item.parts.length + ' 条消息）'" />
+                       :label="item.name + '（' + item.parts.length + ' 段）'" />
           </el-select>
         </div>
       </div>
       <div class="row scope">
-        <b>生效范围</b>
-        <el-select :model-value="code" aria-label="生效范围" :empty-values="[null, undefined]" :disabled="locked" placeholder="选择行业" @change="changeScope">
+        <b>适用场景</b>
+        <el-select :model-value="code" aria-label="适用场景" :empty-values="[null, undefined]" :disabled="locked" placeholder="选择行业" @change="changeScope">
           <el-option v-if="!legacy" value="" label="客服通用" />
           <el-option v-for="item in items" :key="item.code" :value="item.code" :disabled="!available(item.code)"
                      :label="item.name + ' · 行业专属'" />
         </el-select>
-        <small>行业专属优先，其次为客服通用和行业默认。</small>
+        <small>按实际接待客服匹配，优先使用行业专属话术，其次是客服通用、行业默认。</small>
         <button v-if="rules.some(row => row.custom)" class="link tools-end" :disabled="!canSave" @click="save(true)">
           {{ industry ? '撤销行业专属话术' : '恢复行业默认' }}
         </button>
@@ -209,9 +209,11 @@ async function save(reset = false) {
       <p v-if="mixed" class="overwrite-notice">所选账号的原话术不同。保存后将统一覆盖当前范围的设置。</p>
     </section>
     <section class="panel">
-      <WelcomeMessages v-model="parts" title="客户添加企微后，以下消息按顺序合并为一条文字发送"
+      <WelcomeMessages v-model="parts" :title="caption + ' · 加好友欢迎语'"
                        :locked="locked" @update:model-value="activeTemplate = ''" />
+      <p v-if="enabled" class="muted">每次添加只发送一套话术。各段依次换行，合为一条文字。切换上方场景可分别配置其他行业。</p>
       <p v-if="!enabled" class="muted">自动发送已关闭，欢迎语和群码均不发送。</p>
+      <p v-else-if="industry?.groupDismissed" class="error">目标群已解散。请更换或清空行业默认客户群，再重新领码。</p>
       <p v-else-if="industry?.groupId" class="muted">附带群码图片 · {{ industry.groupId }}。缺少可用素材时，整条欢迎消息将跳过发送。</p>
       <p v-else-if="!industry" class="muted">已配置客户群的行业沿用各自的群码设置。</p>
     </section>

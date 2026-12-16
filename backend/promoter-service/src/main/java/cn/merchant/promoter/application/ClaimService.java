@@ -14,7 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ClaimService {
-    public record Claim(String channelKey, String industryCode, String staffId, String groupId, String qrUrl) {
+    public record Claim(String channelKey, String industryCode, String staffId, int staffCount, String groupId, String qrUrl) {
         @JsonProperty("demo") public boolean demo() { return false; }
     }
 
@@ -43,7 +43,7 @@ public class ClaimService {
         // Keep remote calls outside the reservation transaction and its row locks.
         Channel channel = transaction.execute(tx -> allocate(id, code, request, expectedVersion));
         String url = provisioning.provision(channel);
-        return new Claim(channel.key(), channel.industryCode(), channel.staffId(), channel.groupId(), url);
+        return new Claim(channel.key(), channel.industryCode(), channel.staffId(), channel.staffIds().size(), channel.groupId(), url);
     }
 
     private Channel allocate(String id, String code, String request, Integer expectedVersion) {
@@ -51,24 +51,22 @@ public class ClaimService {
         if (!promoters.lockActive(id)) throw new Problem(403, "当前地推账号不可用。");
         Industry industry = industries.lock(code).orElseThrow(Industry::unavailable);
         industry.requireClaimable(expectedVersion);
+        var snapshots = industries.activeStaff(industry);
+        if (snapshots.isEmpty()) throw new Problem(409, "该行业暂无可用客服，请联系运营核对客服名单。");
+        var staff = snapshots.stream().map(Welcome.Staff::id).toList();
         var prior = channels.lockClaim(id, request);
         if (prior.isPresent()) {
-            prior.get().requireRequest(code, expectedVersion);
+            prior.get().requireRequest(code, industry.version(), staff);
             return resume(prior.get());
         }
 
-        String staff = industry.nextStaff();
-        industries.advance(code);
         var cached = channels.lockReusable(id, code, staff, industry.groupId(), industry.version());
         Channel channel;
         if (cached.isPresent()) {
             channel = resume(cached.get());
         } else {
             channel = Channel.reserve(code, staff, industry);
-            Welcome snapshot = industries.staffOverride(code, staff)
-                    .or(() -> industries.staffDefault(staff))
-                    .map(rule -> rule.apply(industry.welcome())).orElse(industry.welcome());
-            channels.insert(channel, id, request, snapshot, industry.promotionId());
+            channels.insert(channel, id, request, snapshots, industry.promotionId());
         }
         channels.registerClaim(id, request, channel.key());
         return channel;

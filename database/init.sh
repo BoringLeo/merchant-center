@@ -21,6 +21,9 @@ files=(
   migrations/010-admin-accounts.sql
   migrations/011-staff-settings.sql
   migrations/012-admin-roles.sql
+  migrations/013-staff.sql
+  migrations/014-channel-staff.sql
+  migrations/015-relations.sql
   verify.sql
 )
 for file in "${files[@]}"; do

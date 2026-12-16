@@ -18,7 +18,9 @@
   </select>
   <update id="toggle">UPDATE mc_promoter SET enabled=#{enabled} WHERE id=#{id}</update>
   <select id="channels" resultType="cn.merchant.admin.domain.gateway.PromoterSummaryGateway$ChannelInfo">
-    SELECT channel_key,industry_code,staff_id,group_id,created_at FROM mc_channel
+    SELECT c.channel_key, c.industry_code,
+           <include refid="cn.merchant.admin.infrastructure.persistence.mapper.OperationsMapper.channelStaff"/>,
+           c.group_id, c.created_at FROM mc_channel c
     WHERE promoter_id=#{id} ORDER BY created_at DESC,channel_key LIMIT 50
   </select>
   <select id="friends" resultType="cn.merchant.admin.domain.gateway.PromoterSummaryGateway$FriendInfo">

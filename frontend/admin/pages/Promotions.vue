@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Link } from '@element-plus/icons-vue'
 import { errorMessage, request } from '../api'
-import type { Industry, StaffOption } from '../models'
+import type { Industry } from '../models'
 import type { Promotion } from '../promotions'
 import { useNarrowScreen } from '../useNarrowScreen'
 import PromotionEditor from '../components/PromotionEditor.vue'
@@ -21,39 +21,8 @@ watch(industry, () => { page.value = 1 })
 watch(byCode, values => { if (!values.has(industry.value)) industry.value = '' })
 watch(filtered, list => { page.value = Math.max(1, Math.min(page.value, Math.ceil(list.length / pageSize))) })
 
-const staff = shallowRef<StaffOption[]>([])
-const staffNames = computed(() => new Map(staff.value.map(person => [person.id, person.name])))
-const loadingStaff = ref(false)
-const staffError = ref('')
-let directoryRequest: AbortController | undefined
-
-async function loadStaff() {
-  directoryRequest?.abort()
-  directoryRequest = new AbortController()
-  const { signal } = directoryRequest
-  loadingStaff.value = true
-  staffError.value = ''
-  try {
-    const options = await request<StaffOption[]>('staff-options', { signal })
-    if (!Array.isArray(options) || options.some(person => !person?.id || !person.name)) {
-      throw new Error('客服名单格式异常')
-    }
-    if (!signal.aborted) staff.value = options
-  } catch (reason) {
-    if (!signal.aborted) {
-      staff.value = []
-      staffError.value = '客服名单加载失败。' + errorMessage(reason)
-    }
-  } finally {
-    if (!signal.aborted) loadingStaff.value = false
-  }
-}
-
-watch(() => props.items, loadStaff, { immediate: true })
-onBeforeUnmount(() => directoryRequest?.abort())
-
-function staffSummary(ids: string[]) {
-  return ids.map(id => staffNames.value.get(id) || id).join('、')
+function staffSummary(row: Promotion) {
+  return row.staffIds.map(id => row.staffNames?.[id] || id).join('、')
 }
 
 const editing = shallowRef<Promotion>()
@@ -121,16 +90,13 @@ async function change(row: Promotion, action: 'default' | 'delete') {
         </el-button>
       </div>
     </div>
-    <p v-if="staffError && !dialog" class="error" role="alert">
-      {{ staffError }} <button class="link" :disabled="loadingStaff" @click="loadStaff">重试</button>
-    </p>
     <el-table :key="page" height="100%" :scrollbar-tabindex="0" :data="rows" row-key="id" :show-header="!narrow" :empty-text="industries.length
       ? '暂无推广码配置' : '请先在「行业管理」中新建行业'">
       <el-table-column v-if="narrow">
         <template #default="{ row }">
           <div class="record">
             <strong>{{ row.code }} · {{ byCode.get(row.industryCode)?.name || row.industryCode }}</strong>
-            <span>已绑 {{ row.staffIds.length }} 个账号　{{ staffSummary(row.staffIds) }}</span>
+            <span>已绑 {{ row.staffIds.length }} 个账号　{{ staffSummary(row) }}</span>
             <span>累计加企微　{{ row.friends }} 人</span>
             <details>
               <summary>推广话术</summary>
@@ -163,8 +129,8 @@ async function change(row: Promotion, action: 'default' | 'delete') {
           <template #default="{ row }">
             <div class="identity">
               <el-tag type="info" size="small" round>已绑 {{ row.staffIds.length }} 个账号</el-tag>
-              <el-tooltip :content="staffSummary(row.staffIds)" placement="top" :show-after="300">
-                <span class="truncate">{{ staffSummary(row.staffIds) }}</span>
+              <el-tooltip :content="staffSummary(row)" placement="top" :show-after="300">
+                <span class="truncate">{{ staffSummary(row) }}</span>
               </el-tooltip>
             </div>
           </template>
@@ -188,8 +154,7 @@ async function change(row: Promotion, action: 'default' | 'delete') {
     </div>
   </section>
   <PromotionEditor v-if="dialog" :item="editing" :industry="industry" :by-code="byCode"
-                   :staff="staff" :staff-names="staffNames" :loading-staff="loadingStaff" :staff-error="staffError"
-                   :busy="busy" @reload="loadStaff" @cancel="dialog = false" @saved="saved" />
+                   :busy="busy" @cancel="dialog = false" @saved="saved" />
 </template>
 
 <style scoped>

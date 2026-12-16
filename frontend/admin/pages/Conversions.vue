@@ -85,7 +85,7 @@ function reset() {
     </form>
     <p v-if="message" class="error" role="alert">{{ message }}</p>
     <p v-else-if="dirty" class="pending">筛选条件已更改，点击「查询」更新结果。</p>
-    <p v-else class="status-note">按北京时间统计{{ query.from ? '，含起止日' : '' }} · 截至 {{ date(data.asOf) }}</p>
+    <p v-else class="status-note">按北京时间统计{{ query.from ? '，含起止日' : '' }} · 截至 {{ date(data.asOf) }} · 删除好友或离群后保留首次获客记录，重新添加不重复计数</p>
   </section>
   <section class="panel">
     <div class="type-tabs" aria-label="获客类型">
