@@ -1,6 +1,8 @@
 package cn.merchant.promoter.infrastructure.persistence;
 
+import cn.merchant.promoter.domain.ClaimContext;
 import cn.merchant.promoter.domain.Industry;
+import cn.merchant.promoter.domain.Problem;
 import cn.merchant.promoter.domain.Welcome;
 import cn.merchant.promoter.domain.gateway.IndustryGateway;
 import cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper;
@@ -32,8 +34,19 @@ public class MyBatisIndustryGateway implements IndustryGateway {
         return Optional.ofNullable(mapper.find(code, promotions)).map(row -> industry(row, promotions));
     }
 
-    @Override public Optional<Industry> lock(String code) {
-        return mapper.lock(code) == null ? Optional.empty() : find(code);
+    @Override public ClaimContext context(String id, String code, String request, Integer expectedVersion) {
+        var rows = mapper.context(id, code, request);
+        if (rows.isEmpty()) throw new Problem(401, "请重新登录。");
+        var first = rows.getFirst();
+        if (first.enabled() != 1) throw new Problem(403, "当前地推账号已停用。");
+        if (first.industryNo() == null || first.available() != 1) throw Industry.unavailable();
+        if (expectedVersion != null && !expectedVersion.equals(first.version()))
+            throw new Problem(409, "推广配置已更新，请核对最新话术后重新领码。", "PROMOTION_CHANGED");
+        if (first.promotionId() == null) throw new Problem(404, "该行业尚未配置推广码。");
+        var staff = rows.stream().map(IndustryMapper.ContextRow::staffId).filter(java.util.Objects::nonNull).toList();
+        if (staff.isEmpty()) throw new Problem(409, "该行业暂无可用客服，请联系运营核对客服名单。");
+        return new ClaimContext(first.promoterNo(), first.previousKey(),
+                new ClaimContext.Configuration(code, first.industryNo(), first.version(), staff));
     }
 
     @Override public List<Welcome.Staff> activeStaff(Industry industry) {

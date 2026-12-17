@@ -33,7 +33,8 @@ public class ConversionController {
                                   @RequestParam(defaultValue = "") String staff,
                                   @RequestParam(defaultValue = "") String type,
                                   @RequestParam(defaultValue = "0") int offset,
-                                  @RequestParam(required = false) Instant until) {
-        return service.records(from, to, hours, promoter, industry, staff, type, offset, until);
+                                  @RequestParam(required = false) Instant until,
+                                  @RequestParam(defaultValue = "active") String view) {
+        return service.records(from, to, hours, promoter, industry, staff, type, offset, until, view);
     }
 }

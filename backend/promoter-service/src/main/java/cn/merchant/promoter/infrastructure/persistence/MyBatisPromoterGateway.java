@@ -25,10 +25,6 @@ public class MyBatisPromoterGateway implements PromoterGateway {
         return Optional.ofNullable(mapper.lockByUnionId(unionId));
     }
 
-    @Override public boolean lockActive(String id) {
-        return Integer.valueOf(1).equals(mapper.lockEnabled(id));
-    }
-
     @Override public void register(String id, String unionId, String name) {
         insert(() -> mapper.register(id, unionId, name));
     }

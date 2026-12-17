@@ -63,17 +63,17 @@ public class WecomEvents {
         }
         String state = fields.get("State");
         Channel channel = stats.channel(state, staff).orElse(null);
+        // An event can arrive before the allocating transaction confirms the remote QR code.
+        if (channel != null && !channel.ready()) {
+            log.log("callback.channel_pending", "WARN", channel.key(), "渠道尚未确认签发，等待核对后重试");
+            throw new IllegalStateException("Channel provisioning not confirmed");
+        }
         if (channel == null || !channel.staff().equals(staff)) {
             if (formal && (state == null || state.isBlank()) && start.isPresent()
                     && occurred.isAfter(start.get()) && baseline.covers(staff, "")
                     && stats.restoreContact(merchant, staff, occurred)) return "DONE";
             log.log("callback.unattributed", "WARN", shortId(eventKey), "渠道或接待员工未匹配，留作异常记录");
             return "UNATTRIBUTED";
-        }
-        // An event can arrive before the allocating transaction confirms the remote QR code.
-        if (!channel.ready()) {
-            log.log("callback.channel_pending", "WARN", channel.key(), "渠道尚未确认签发，等待核对后重试");
-            throw new IllegalStateException("Channel provisioning not confirmed");
         }
         if (start.isEmpty() || !baseline.covers(channel.staff(), channel.groupId())) {
             log.log("callback.outside_pilot", "WARN", channel.key(), "渠道未进入已冻结的试点基线");
@@ -146,16 +146,18 @@ public class WecomEvents {
             return "OUTSIDE_SCOPE";
         }
         // 即使已无人等待入群，群变更也可能表示已归属的商家退出、被移出或重新入群。
-        var waiting = stats.awaitingGroup(groupId);
+        var watched = stats.watchedMembers(groupId);
         var current = new HashSet<String>();
         var candidates = new HashMap<String, Instant>();
         Instant requestedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         for (var member : client.members(groupId)) {
             String merchant = merchant(member.userId());
             current.add(merchant);
-            if (member.joinedEpoch() <= start.get().getEpochSecond() || !waiting.contains(merchant)
+            Instant previous = watched.get(merchant);
+            Instant joined = Instant.ofEpochSecond(member.joinedEpoch());
+            if (previous == null || !joined.isAfter(previous) || !joined.isAfter(start.get())
                     || baseline.existingMember(merchant, groupId)) continue;
-            candidates.put(merchant, Instant.ofEpochSecond(member.joinedEpoch()));
+            candidates.put(merchant, joined);
         }
         int added = stats.reconcile(groupId, requestedAt, current, candidates);
         log.log("group.reconciled", "INFO", shortId(eventKey), "核对群成员，新增归属 " + added);

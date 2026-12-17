@@ -65,6 +65,7 @@ export interface EventFilters {
 }
 
 export interface ConversionFilters {
+  view: 'active' | 'history'
   hours: string
   from: string
   to: string
@@ -90,18 +91,21 @@ export interface Conversion {
   at: string
   merchant: string
   merchantName?: string
-  promoter: string
-  promoterName: string
-  industry: string
-  industryName: string
-  staff: string
-  staffName?: string
-  relationStatus?: string
-  channel: string
-  groupId: string
+  promoter: string | null
+  promoterName: string | null
+  industry: string | null
+  industryName: string | null
+  staff: string | null
+  staffName?: string | null
+  relationStatus?: string | null
+  actionType?: string | null
+  sourceType?: string | null
+  channel: string | null
+  groupId: string | null
 }
 
 export interface ConversionPage extends Page<Conversion> {
+  view: ConversionFilters['view']
   friends: number
   joined: number
 }

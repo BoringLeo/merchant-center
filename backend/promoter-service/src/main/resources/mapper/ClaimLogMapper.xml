@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.merchant.promoter.infrastructure.persistence.mapper.ClaimLogMapper">
+  <insert id="appendAll">
+    INSERT INTO mc_log(service_name, event_name, level, trace_id, entity_key, detail, created_at) VALUES
+    <foreach collection="entries" item="row" separator=",">
+      (#{row.service}, #{row.event}, #{row.level}, #{row.trace}, #{row.entity}, #{row.detail}, #{row.at})
+    </foreach>
+  </insert>
+</mapper>

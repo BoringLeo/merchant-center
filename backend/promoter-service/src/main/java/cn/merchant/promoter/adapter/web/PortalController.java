@@ -130,9 +130,9 @@ public class PortalController {
 
     @PostMapping("/api/claims")
     public ClaimService.Claim claim(@RequestBody ClaimInput input, HttpServletRequest req) {
-        var person = me(req);
-        var claim = claims.claim(person.id(), input.industryCode(), input.requestKey(), input.version());
-        telemetry.log("claim", "INFO", claim.channelKey(), "promoter=" + person.id() + ",industry=" + claim.industryCode());
+        var id = sessionPerson(req);
+        var claim = claims.claim(id, input.industryCode(), input.requestKey(), input.version());
+        telemetry.log("claim", "INFO", claim.channelKey(), "promoter=" + id + ",industry=" + claim.industryCode());
         return claim;
     }
 

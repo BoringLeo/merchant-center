@@ -8,12 +8,13 @@
   </sql>
   <sql id="window">BETWEEN #{window.from} AND #{window.asOf}</sql>
   <select id="business" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Business">
-    SELECT (SELECT COUNT(*) FROM mc_claim WHERE created_at <include refid="window"/>) AS claims,
+    SELECT (SELECT COUNT(*) FROM mc_claim a JOIN mc_channel c ON c.channel_key=a.channel_key
+            WHERE c.provision_status='READY' AND a.created_at <include refid="window"/>) AS claims,
            (SELECT COUNT(*) FROM mc_channel WHERE created_at <include refid="window"/>) AS channels,
-           (SELECT COUNT(*) FROM mc_friend WHERE added_at <include refid="window"/>) AS friends,
-           (SELECT COUNT(*)
-              <include refid="cn.merchant.admin.infrastructure.persistence.mapper.ConversionMapper.qualifiedJoins"/>
-              WHERE j.joined_at <include refid="window"/>) AS joined
+           (SELECT COUNT(*) FROM mc_active_friend r JOIN mc_channel c ON c.channel_key = r.channel_key
+            WHERE r.added_at <include refid="window"/>) AS friends,
+           (SELECT COUNT(*) FROM mc_active_joined r JOIN mc_channel c ON c.channel_key = r.channel_key
+            WHERE r.joined_at <include refid="window"/>) AS joined
   </select>
   <select id="activity" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$Activity">
     SELECT event_name, COUNT(*) AS total FROM mc_log
@@ -28,7 +29,7 @@
     FROM mc_claim a JOIN mc_channel c ON c.channel_key = a.channel_key
     LEFT JOIN mc_promoter p ON p.id = a.promoter_id
     JOIN mc_industry i ON i.code = c.industry_code
-    WHERE a.created_at <include refid="window"/>
+    WHERE c.provision_status='READY' AND a.created_at <include refid="window"/>
     ORDER BY a.created_at DESC, a.promoter_id, a.request_key LIMIT #{limit} OFFSET #{offset}
   </select>
   <select id="channels" resultType="cn.merchant.admin.domain.gateway.OperationsGateway$ChannelFact">

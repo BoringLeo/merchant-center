@@ -13,7 +13,7 @@ const emit = defineEmits<{
 const props = defineProps<{ api: Portal; archive: boolean; type: PerformanceType }>()
 const isFriend = computed(() => props.type === 'friend')
 const eventName = computed(() => isFriend.value ? '添加' : '入群')
-const title = computed(() => isFriend.value ? '加企微好友记录' : '入群记录')
+const title = computed(() => isFriend.value ? '有效好友明细' : '在群商家明细')
 const recordScroller = ref<HTMLElement>()
 const result = ref<Performance>()
 const summary = computed(() => result.value?.summary)
@@ -98,25 +98,25 @@ onUnmounted(() => { revision++ })
     <template v-else>
       <div class="segmented" role="group" aria-label="明细类型">
         <button id="friends" :aria-pressed="isFriend" @click="emit('select', 'friend')">
-          <PortalIcon name="chat" />加企微
+          <PortalIcon name="chat" />有效好友
         </button>
         <button id="joined" :aria-pressed="!isFriend" @click="emit('select', 'joined')">
-          <PortalIcon name="people" />已进群
+          <PortalIcon name="people" />当前在群
         </button>
       </div>
       <section class="metrics" aria-label="推广概览" aria-live="polite">
         <div class="metric today">
-          <h2><PortalIcon name="person-add" />今日{{ isFriend ? '加企微' : '进群' }}人数</h2>
+          <h2><PortalIcon name="person-add" />今日{{ isFriend ? '添加好友' : '入群人数' }}</h2>
           <strong v-show="isFriend" id="ft">{{ summary?.friendToday ?? '—' }}</strong>
           <strong v-show="!isFriend" id="jt">{{ summary?.joinedToday ?? '—' }}</strong>
-          <small>北京时间 00:00 起</small>
+          <small>{{ isFriend ? '仅计仍为好友的商家' : '仅计仍在群的商家' }}</small>
           <PortalIcon name="person-add" />
         </div>
         <div class="metric total">
-          <h2><PortalIcon name="people" />累计{{ isFriend ? '加企微' : '进群' }}人数</h2>
+          <h2><PortalIcon name="people" />当前{{ isFriend ? '好友' : '在群' }}人数</h2>
           <strong v-show="isFriend" id="fa">{{ summary?.friendTotal ?? '—' }}</strong>
           <strong v-show="!isFriend" id="ja">{{ summary?.joinedTotal ?? '—' }}</strong>
-          <small>全部日期，含今日</small>
+          <small>全部日期，按商家去重</small>
           <PortalIcon name="chart" />
         </div>
       </section>
@@ -124,7 +124,7 @@ onUnmounted(() => { revision++ })
     <section class="card detail">
       <div v-if="!archive" class="section-head">
         <h2><PortalIcon name="records" />{{ title }}</h2>
-        <button id="view-history" @click="emit('more')">查看更多数据<VanIcon name="arrow" /></button>
+        <button id="view-history" @click="emit('more')">查看全部<VanIcon name="arrow" /></button>
       </div>
       <div class="record-labels" aria-live="polite">
         <span>{{ archive ? (filtered ? '筛选结果' : '全部记录') : '今日记录' }}<template v-if="result"> · 共 {{ result.total }} 条</template></span>
@@ -147,7 +147,7 @@ onUnmounted(() => { revision++ })
             </ul>
             <p v-else-if="result && !errorText" id="empty" class="status">
               <PortalIcon name="records" />
-              {{ filtered ? '没有符合筛选条件的记录' : (archive ? '' : '今日') + (isFriend ? '暂无新增好友记录' : '暂无入群记录') }}
+              {{ filtered ? '没有符合筛选条件的记录' : (archive ? '' : '今日') + (isFriend ? '暂无有效好友' : '暂无有效入群记录') }}
             </p>
           </VanList>
           <p v-if="errorText" class="status" role="alert">

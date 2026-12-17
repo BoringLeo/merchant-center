@@ -10,9 +10,6 @@
   <select id="lockByUnionId" resultType="cn.merchant.promoter.domain.Promoter">
     <include refid="account"/> WHERE union_id = #{unionId} FOR UPDATE
   </select>
-  <select id="lockEnabled" resultType="int">
-    SELECT enabled FROM mc_promoter WHERE id = #{id} FOR UPDATE
-  </select>
   <insert id="register">
     INSERT INTO mc_promoter (id, union_id, display_name, enabled) VALUES (#{id}, #{unionId}, #{name}, 1)
   </insert>

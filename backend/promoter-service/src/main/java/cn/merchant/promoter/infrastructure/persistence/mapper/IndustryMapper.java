@@ -13,6 +13,8 @@ public interface IndustryMapper {
     int promotionTableCount();
     List<IndustryRow> list(@Param("promotions") boolean promotions);
     IndustryRow find(@Param("code") String code, @Param("promotions") boolean promotions);
-    String lock(@Param("code") String code);
+    record ContextRow(long promoterNo, int enabled, Long industryNo, Integer version, Integer available,
+                      Long promotionId, String previousKey, String staffId) {}
+    List<ContextRow> context(@Param("id") String id, @Param("code") String code, @Param("request") String request);
     List<RuleRow> activeStaff(@Param("code") String code, @Param("staff") List<String> staff);
 }

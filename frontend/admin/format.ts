@@ -1,3 +1,5 @@
+import type { ConversionFilters } from './models'
+
 export const services: Record<string, string> = {
   all: '全部服务',
   'promoter-service': '地推 H5 服务',
@@ -35,6 +37,6 @@ export function blankEvents() {
   return { q: '', trace: '', event: '', level: '', exact: '' }
 }
 
-export function blankConversions(hours = '24') {
-  return { hours, from: '', to: '', promoter: '', industry: '', staff: '', type: '' }
+export function blankConversions(hours = '24'): ConversionFilters {
+  return { view: 'active', hours, from: '', to: '', promoter: '', industry: '', staff: '', type: '' }
 }

@@ -7,9 +7,7 @@ import java.util.Optional;
 
 public interface ChannelGateway {
     Optional<Channel> find(String key);
-    Optional<Channel> lockClaim(String promoter, String request);
-    Optional<Channel> lockReusable(String promoter, String code, List<String> staff, String groupId, int version);
-    void insert(Channel channel, String promoter, String request, List<Welcome.Staff> snapshots, Long promotionId);
+    boolean reserve(Channel channel, String promoter, String request, List<Welcome.Staff> snapshots, Long promotionId);
     void registerClaim(String promoter, String request, String key);
     boolean restart(String key);
     boolean pinConfig(String key, String config);

@@ -15,7 +15,7 @@
     LEFT JOIN mc_promotion_staff s ON s.promotion_id=p.id
     LEFT JOIN mc_staff u ON u.staff_id=s.staff_id AND u.active=1
     LEFT JOIN (SELECT cp.promotion_id,COUNT(*) AS friends FROM mc_channel_promotion cp
-        JOIN mc_friend f ON f.channel_key=cp.channel_key GROUP BY cp.promotion_id) f ON f.promotion_id=p.id
+        JOIN mc_active_friend f ON f.channel_key=cp.channel_key GROUP BY cp.promotion_id) f ON f.promotion_id=p.id
     WHERE p.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM mc_industry_deleted d WHERE d.industry_code=p.industry_code)
     <if test="id != null">AND p.id=#{id}</if>

@@ -10,7 +10,7 @@ public interface ConversionGateway {
     record Totals(long friends, long joined) {}
     record Fact(String type, Instant at, String merchantKey, String merchantName, String promoter,
                 String promoterName, String industry, String industryName, String staff, String channel,
-                String groupId, String staffName, String relationStatus) {}
+                String groupId, String staffName, String relationStatus, String actionType, String sourceType) {}
 
     Dimensions options();
     Totals totals(ConversionFilter filter);

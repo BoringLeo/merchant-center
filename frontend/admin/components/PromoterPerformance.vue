@@ -79,12 +79,12 @@ onBeforeUnmount(() => { pending?.abort() })
   </header>
   <section class="panel performance">
     <div class="type-tabs">
-      <button :aria-pressed="friend" @click="select('friend')">加企微 <b v-if="data">{{ num(data.friends) }}</b></button>
-      <button :aria-pressed="!friend" @click="select('joined')">进群 <b v-if="data">{{ num(data.joined) }}</b></button>
+      <button :aria-pressed="friend" @click="select('friend')">有效好友 <b v-if="data">{{ num(data.friends) }}</b></button>
+      <button :aria-pressed="!friend" @click="select('joined')">当前在群 <b v-if="data">{{ num(data.joined) }}</b></button>
     </div>
     <div class="list-tools">
       <el-input v-model="keyword" type="search" aria-label="搜索微信昵称" :maxlength="128"
-                :placeholder="friend ? '搜索加企微人员微信昵称' : '搜索进群人员微信昵称'" clearable @keyup.enter="load()">
+                :placeholder="friend ? '搜索好友微信昵称' : '搜索在群商家微信昵称'" clearable @keyup.enter="load()">
         <template #prefix>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
@@ -92,12 +92,12 @@ onBeforeUnmount(() => { pending?.abort() })
         </template>
       </el-input>
       <span v-if="data" class="tools-end">
-        {{ friend ? '累计添加企微' : '累计进群' }} <strong>{{ num(friend ? data.friends : data.joined) }}</strong> 人
+        {{ friend ? '当前有效好友' : '当前在群' }} <strong>{{ num(friend ? data.friends : data.joined) }}</strong> 人
       </span>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }} <button class="link" @click="load()">重试</button></p>
     <el-table :key="String(data?.page) + friend" height="100%" :scrollbar-tabindex="0" v-else v-loading="busy" :data="data?.items || []" :show-header="!narrow"
-              :empty-text="busy ? '加载中' : keyword ? '没有符合条件的微信昵称' : friend ? '暂无加企微记录' : '暂无进群记录'">
+              :empty-text="busy ? '加载中' : keyword ? '没有符合条件的微信昵称' : friend ? '暂无有效好友' : '暂无在群商家'">
       <el-table-column label="微信昵称" min-width="185">
         <template #default="{ row }">
           <div class="identity">
@@ -105,14 +105,14 @@ onBeforeUnmount(() => { pending?.abort() })
             <span>{{ row.merchantName || '商家 ' + row.merchant }}</span>
           </div>
           <div v-if="narrow" class="record">
-            <span>添加企微账号　{{ row.staffName || row.staff }}</span>
+            <span>接待客服　{{ row.staffName || row.staff }}</span>
             <span v-if="!friend">客户群　{{ row.groupId }}</span>
             <span>{{ friend ? '添加时间' : '进群时间' }}　{{ minute(row.at) }}</span>
           </div>
         </template>
       </el-table-column>
       <template v-if="!narrow">
-        <el-table-column label="添加企微账号" min-width="140">
+        <el-table-column label="接待客服" min-width="140">
           <template #default="{ row }">{{ row.staffName || row.staff }}</template>
         </el-table-column>
         <el-table-column v-if="!friend" label="客户群" prop="groupId" min-width="130" />
@@ -121,7 +121,7 @@ onBeforeUnmount(() => { pending?.abort() })
         </el-table-column>
       </template>
     </el-table>
-    <PromoterPagination v-if="data" :data="data" :busy="busy" :label="friend ? '加企微记录' : '进群记录'" @move="move" />
+    <PromoterPagination v-if="data" :data="data" :busy="busy" :label="friend ? '好友记录' : '在群记录'" @move="move" />
   </section>
   <el-dialog v-model="channelsOpen" :title="'渠道记录 · ' + (account.name || account.id)"
              width="min(780px, 94vw)" @close="pending?.abort()">

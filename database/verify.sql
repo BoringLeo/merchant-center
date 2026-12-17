@@ -35,6 +35,7 @@ WITH expected AS (
     UNION ALL SELECT 'mc_contact_relation' AS name
     UNION ALL SELECT 'mc_group_relation' AS name
     UNION ALL SELECT 'mc_group_state' AS name
+    UNION ALL SELECT 'mc_relation_history' AS name
 )
 SELECT COUNT(t.table_name) AS tables_present, COUNT(*) AS tables_required,
        GROUP_CONCAT(IF(t.table_name IS NULL, e.name, NULL)) AS missing_tables
@@ -49,3 +50,10 @@ SELECT COUNT(*) AS industry_count, SUM(enabled) AS enabled_industries FROM mc_in
 SELECT COUNT(*) AS admins FROM mc_admin_account;
 SELECT COUNT(*) AS promoters FROM mc_promoter;
 SELECT COUNT(*) AS channels FROM mc_channel;
+
+SELECT COUNT(*) AS views_present, 2 AS views_required
+FROM information_schema.views WHERE table_schema=DATABASE()
+  AND table_name IN ('mc_active_friend','mc_active_joined');
+SELECT COUNT(*) AS claim_columns_present, 3 AS claim_columns_required
+FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND (table_name,column_name) IN (('mc_promoter','promoter_no'),('mc_industry','industry_no'),('mc_channel','issue_plan'));

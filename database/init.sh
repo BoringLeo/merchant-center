@@ -24,6 +24,8 @@ files=(
   migrations/013-staff.sql
   migrations/014-channel-staff.sql
   migrations/015-relations.sql
+  migrations/016-claim-state.sql
+  migrations/017-relations-history.sql
   verify.sql
 )
 for file in "${files[@]}"; do

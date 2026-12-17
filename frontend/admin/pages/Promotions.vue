@@ -97,7 +97,7 @@ async function change(row: Promotion, action: 'default' | 'delete') {
           <div class="record">
             <strong>{{ row.code }} · {{ byCode.get(row.industryCode)?.name || row.industryCode }}</strong>
             <span>已绑 {{ row.staffIds.length }} 个账号　{{ staffSummary(row) }}</span>
-            <span>累计加企微　{{ row.friends }} 人</span>
+            <span>有效好友　{{ row.friends }} 人</span>
             <details>
               <summary>推广话术</summary>
               <p>{{ row.pitch }}</p>
@@ -136,7 +136,7 @@ async function change(row: Promotion, action: 'default' | 'delete') {
           </template>
         </el-table-column>
         <el-table-column prop="pitch" label="推广话术" min-width="184" show-overflow-tooltip />
-        <el-table-column label="累计加企微" width="102">
+        <el-table-column label="有效好友" width="102">
           <template #default="{ row }"><strong>{{ row.friends }}</strong> 人</template>
         </el-table-column>
         <el-table-column label="操作" width="100" align="right">

@@ -18,11 +18,17 @@ const query = reactive({ ...props.filters })
 const message = ref('')
 const dirty = computed(() => (Object.keys(query) as (keyof ConversionFilters)[]).some(key => query[key] !== props.filters[key]))
 const promoter = computed(() => props.dimensions.promoters.find(item => item.value === props.filters.promoter))
+const history = computed(() => props.data.view === 'history')
 const typeTabs = computed(() => [
   { label: '全部记录', value: '', count: props.data.friends + props.data.joined },
-  { label: '加好友', value: 'friend', count: props.data.friends },
-  { label: '进群', value: 'joined', count: props.data.joined },
+  { label: history.value ? '好友变更' : '有效好友', value: 'friend', count: props.data.friends },
+  { label: history.value ? '群成员变更' : '当前在群', value: 'joined', count: props.data.joined },
 ])
+
+function changeView(view: ConversionFilters['view']) {
+  if (props.busy || props.data.view === view) return
+  submit(view)
+}
 
 function chooseType(type: string) {
   if (props.busy || dirty.value || query.type === type) return
@@ -30,13 +36,14 @@ function chooseType(type: string) {
   submit()
 }
 
-function submit() {
+function submit(view = query.view) {
   if (props.busy) return
   if (Boolean(query.from) !== Boolean(query.to) || query.from > query.to) {
     message.value = '请同时填写有效的起止日，或清空两个日期。'
     return
   }
   message.value = ''
+  query.view = view
   emit('search', { ...query })
 }
 
@@ -52,7 +59,11 @@ function reset() {
       <h2>{{ promoter?.label || filters.promoter }} · 推广明细</h2>
       <a v-if="canViewPromoters" href="#promoters" class="link">返回地推人员账号</a>
     </div>
-    <form id="conversionForm" class="toolbar" @submit.prevent="submit">
+    <div class="type-tabs" role="group" aria-label="明细范围">
+      <button :aria-pressed="!history" :disabled="busy" @click="changeView('active')">当前有效</button>
+      <button :aria-pressed="history" :disabled="busy" @click="changeView('history')">历史变更</button>
+    </div>
+    <form id="conversionForm" class="toolbar" @submit.prevent="submit()">
       <label>时间范围
         <el-select v-model="query.hours" name="hours" :disabled="Boolean(query.from || query.to)">
           <el-option v-for="range in timeRanges" :key="range.value" v-bind="range" />
@@ -85,7 +96,10 @@ function reset() {
     </form>
     <p v-if="message" class="error" role="alert">{{ message }}</p>
     <p v-else-if="dirty" class="pending">筛选条件已更改，点击「查询」更新结果。</p>
-    <p v-else class="status-note">按北京时间统计{{ query.from ? '，含起止日' : '' }} · 截至 {{ date(data.asOf) }} · 删除好友或离群后保留首次获客记录，重新添加不重复计数</p>
+    <p v-else class="status-note">
+      按北京时间统计{{ query.from ? '，含起止日' : '' }} · 截至 {{ date(data.asOf) }} ·
+      {{ history ? '每次变更单独记录。离群时间以首次核实离群为准，未带渠道的添加记录不计作新推广。' : '按本次添加或入群时间筛选，好友和在群人数分别按商家去重，未核实的关系不计入。' }}
+    </p>
   </section>
   <section class="panel">
     <div class="type-tabs" aria-label="获客类型">
@@ -94,7 +108,7 @@ function reset() {
         {{ tab.label }} <b>{{ num(tab.count) }}</b>
       </button>
     </div>
-    <ConversionTable :key="JSON.stringify([offset, filters])" :items="data.items" />
+    <ConversionTable :key="JSON.stringify([offset, filters])" :items="data.items" :history="history" />
     <Pager :offset="offset" :count="data.items.length" :has-more="data.hasMore" :busy="busy || dirty" @move="emit('move', $event)" />
   </section>
 </template>

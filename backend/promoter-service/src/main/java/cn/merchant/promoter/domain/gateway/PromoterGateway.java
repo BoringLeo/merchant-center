@@ -10,7 +10,6 @@ public interface PromoterGateway {
 
     Optional<Promoter> find(String id);
     Optional<Promoter> lockByUnionId(String unionId);
-    boolean lockActive(String id);
     void register(String id, String unionId, String name);
     Optional<String> lockBinding(String appId, String openId);
     boolean hasUnverifiedLegacyOwner(String id, String openId);

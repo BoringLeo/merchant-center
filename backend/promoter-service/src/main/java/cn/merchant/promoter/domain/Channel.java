@@ -2,7 +2,6 @@ package cn.merchant.promoter.domain;
 
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 public record Channel(String key, String industryCode, List<String> staffIds, String groupId,
                       int version, String status, String configId) {
@@ -24,12 +23,6 @@ public record Channel(String key, String industryCode, List<String> staffIds, St
     // Only a single-member code identifies its recipient before WeCom sends the callback.
     public String staffId() {
         return staffIds.size() == 1 ? staffIds.get(0) : "";
-    }
-
-    public static Channel reserve(String code, List<String> staffIds, Industry industry) {
-        // WeCom's state is limited in size and must not expose a promoter identity.
-        String key = UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-        return new Channel(key, code, staffIds, industry.groupId(), industry.version(), CREATING, null);
     }
 
     public void requireRequest(String code, int currentVersion, List<String> active) {

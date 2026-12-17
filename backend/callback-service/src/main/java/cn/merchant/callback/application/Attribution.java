@@ -30,10 +30,12 @@ public class Attribution {
         return key == null || key.isBlank() ? Optional.empty() : records.channel(key, staff);
     }
 
+    @Transactional
     public void removeContact(String merchant, String staff, ContactChange change, Instant at) {
-        records.recordContact(merchant, staff, change, at);
+        records.recordContact(merchant, staff, change, at, null);
     }
 
+    @Transactional
     public boolean restoreContact(String merchant, String staff, Instant at) {
         return records.restoreContact(merchant, staff, at);
     }
@@ -44,7 +46,7 @@ public class Attribution {
 
     @Transactional
     public boolean friend(String merchant, Channel channel, Instant added) {
-        records.recordContact(merchant, channel.staff(), ContactChange.ACTIVE, added);
+        records.recordContact(merchant, channel.staff(), ContactChange.ACTIVE, added, channel.key());
         if (!records.addFriend(merchant, channel, added)) return false;
         log.log("friend.added", "INFO", channel.key(), "已记录渠道正式添加");
         return true;
@@ -54,9 +56,9 @@ public class Attribution {
     @Transactional
     public boolean joined(String merchant, String target, Instant joined) {
         if (target == null || target.isBlank()) return false;
-        var friend = records.lockFriend(merchant).orElse(null);
+        var friend = records.lockFriend(merchant, target, joined).orElse(null);
         if (friend == null || !friend.accepts(target, joined)) return false;
-        if (!records.addMembership(merchant, target, joined)) return false;
+        if (!records.addMembership(merchant, friend, joined)) return false;
         log.log("group.joined", "INFO", friend.channelKey(), "已核实目标群成员");
         return true;
     }
@@ -82,8 +84,8 @@ public class Attribution {
         return records.dismissed(groupId);
     }
 
-    Set<String> awaitingGroup(String groupId) {
-        return groupId == null || groupId.isBlank() ? Set.of() : records.waiting(groupId);
+    Map<String, Instant> watchedMembers(String groupId) {
+        return records.watchedMembers(groupId);
     }
 
     public List<String> activeGroups() {

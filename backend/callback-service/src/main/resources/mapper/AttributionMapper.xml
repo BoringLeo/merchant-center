@@ -6,75 +6,142 @@
            IF(s.staff_id IS NULL,c.welcome_snapshot,s.welcome_snapshot), i.welcome_text,
            IF(s.staff_id IS NULL,c.welcome_image_snapshot,s.welcome_image_snapshot), c.provision_status
       FROM mc_channel c JOIN mc_industry i ON i.code = c.industry_code
+      JOIN mc_promoter p ON p.id=c.promoter_id
       LEFT JOIN mc_channel_staff s ON s.channel_key=c.channel_key
-     WHERE c.channel_key = #{key}
-       AND COALESCE(s.staff_id,c.staff_id) = COALESCE(#{staff},NULLIF(c.staff_id,''))
+     WHERE c.channel_key = #{state.key}
+       AND (COALESCE(s.staff_id,c.staff_id) = COALESCE(#{staff},NULLIF(c.staff_id,''))
+            OR (c.provision_status='CREATING' AND s.staff_id IS NULL))
+       <if test="state.promoterNo != null">
+         AND CAST(p.promoter_no AS CHAR)=#{state.promoterNo}
+         AND CAST(i.industry_no AS CHAR)=#{state.industryNo}
+       </if>
   </select>
 
   <insert id="addFriend">
     INSERT INTO mc_friend(merchant_key, channel_key, added_at)
     VALUES(#{merchant}, #{channel}, #{added})
   </insert>
-
   <insert id="addFriendStaff">
     INSERT INTO mc_friend_staff(merchant_key, staff_id) VALUES(#{merchant}, #{staff})
   </insert>
 
-  <!-- 企微事件精度为秒。同秒删除优先，防止重放的添加把已删除关系恢复。 -->
-  <insert id="recordContact">
+  <insert id="reserveContact">
     INSERT INTO mc_contact_relation(merchant_key, staff_id, relation_status, changed_at)
-    VALUES(#{merchant}, #{staff}, #{change}, #{at})
-    ON DUPLICATE KEY UPDATE
-      relation_status = IF(changed_at &lt; #{at} OR (changed_at = #{at} AND relation_status IN ('ACTIVE','UNKNOWN')),
-                           #{change}, relation_status),
-      changed_at = GREATEST(changed_at, #{at})
+    VALUES(#{merchant}, #{staff}, 'UNKNOWN', #{at})
+    ON DUPLICATE KEY UPDATE staff_id=mc_contact_relation.staff_id
   </insert>
-  <update id="restoreContact">
-    UPDATE mc_contact_relation SET relation_status='ACTIVE', changed_at=#{at}
-     WHERE merchant_key=#{merchant} AND staff_id=#{staff} AND changed_at &lt; #{at}
+  <select id="knownContact" resultType="boolean">
+    SELECT COUNT(*) &gt; 0 FROM mc_contact_relation
+     WHERE merchant_key=#{merchant} AND staff_id=#{staff}
+  </select>
+  <insert id="appendEvent">
+    INSERT INTO mc_relation_history
+      (event_key,merchant_key,staff_id,action_type,occurred_at,channel_key,promoter_id,industry_code,group_id,source_type)
+    SELECT #{key},#{merchant},#{staff},#{action},#{at},c.channel_key,c.promoter_id,c.industry_code,#{groupId},#{source}
+      FROM (SELECT 1 AS anchor) base LEFT JOIN mc_channel c ON c.channel_key=#{channel}
+      LEFT JOIN mc_relation_history old ON old.merchant_key=#{merchant} AND old.action_type=#{action}
+        AND old.occurred_at=#{at} AND old.source_type='MIGRATION'
+        AND old.staff_id &lt;=&gt; #{staff} AND old.group_id &lt;=&gt; #{groupId}
+     WHERE old.event_key IS NULL
+    ON DUPLICATE KEY UPDATE event_key=mc_relation_history.event_key
+  </insert>
+  <!-- 回调精度为秒。同秒先处理加友再处理删除，以免旧加友事件令已删除关系复活。 -->
+  <select id="contactEvents" resultType="cn.merchant.callback.domain.ContactTimeline$Event">
+    SELECT event_key,action_type,occurred_at,channel_key,source_type FROM mc_relation_history
+     WHERE merchant_key=#{merchant} AND staff_id=#{staff} AND group_id IS NULL
+     ORDER BY occurred_at, FIELD(action_type,'ADD','CUSTOMER_DELETED','STAFF_DELETED'),
+              channel_key IS NOT NULL, event_key
+     FOR UPDATE
+  </select>
+  <update id="correctDeletion">
+    UPDATE mc_relation_history h JOIN mc_channel c ON c.channel_key=#{channel}
+       SET h.channel_key=c.channel_key,h.promoter_id=c.promoter_id,h.industry_code=c.industry_code
+     WHERE h.event_key=#{key} AND h.action_type IN ('CUSTOMER_DELETED','STAFF_DELETED')
+  </update>
+  <update id="projectContact">
+    UPDATE mc_contact_relation
+       SET relation_status=#{timeline.status},changed_at=#{timeline.changedAt},
+           channel_key=#{timeline.channel},added_at=#{timeline.addedAt}
+     WHERE merchant_key=#{merchant} AND staff_id=#{staff}
+       AND NOT (relation_status='UNKNOWN' AND #{timeline.migrated})
   </update>
   <select id="wasDeleted" resultType="boolean">
     SELECT COUNT(*) &gt; 0 FROM mc_contact_relation WHERE merchant_key=#{merchant} AND staff_id=#{staff}
        AND relation_status IN ('STAFF_DELETED','CUSTOMER_DELETED') AND changed_at &gt;= #{at}
   </select>
 
-  <select id="lockFriend" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$FriendRow">
-    SELECT f.channel_key, c.group_id, f.added_at
-      FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
-     WHERE f.merchant_key = #{merchant}
-       FOR UPDATE
+  <!-- 按入群时已明确的同目标群推广来源匹配。加友删除和重加均不改变既有群归属。 -->
+  <select id="lockFriend" resultType="cn.merchant.callback.domain.FriendAttribution">
+    SELECT h.channel_key,h.staff_id,c.group_id,h.occurred_at
+      FROM mc_relation_history h JOIN mc_channel c ON c.channel_key=h.channel_key
+      JOIN mc_friend f ON f.merchant_key=h.merchant_key
+      LEFT JOIN mc_friend_staff fs ON fs.merchant_key=h.merchant_key
+      LEFT JOIN mc_group_relation r ON r.merchant_key=h.merchant_key AND r.group_id=c.group_id
+      LEFT JOIN mc_group_state g ON g.group_id=c.group_id
+     WHERE h.merchant_key=#{merchant} AND h.action_type='ADD' AND c.group_id=#{groupId}
+       AND h.occurred_at &lt;= #{joined} AND h.staff_id IS NOT NULL AND g.dismissed_at IS NULL
+       AND (r.joined_at IS NULL OR r.relation_status='UNKNOWN' OR r.joined_at &lt; #{joined})
+     <!-- 企微只精确到秒，同一秒多人添加时优先采用首次确认的接待人。 -->
+     ORDER BY h.occurred_at DESC, IF(h.staff_id=fs.staff_id,0,1), h.staff_id, h.channel_key LIMIT 1 FOR UPDATE
   </select>
-
   <insert id="addMembership">
     INSERT INTO mc_joined(merchant_key, group_id, joined_at)
     VALUES(#{merchant}, #{groupId}, #{joined})
+    ON DUPLICATE KEY UPDATE merchant_key=mc_joined.merchant_key
   </insert>
-
   <insert id="addJoinedRelation">
-    INSERT INTO mc_group_relation(merchant_key, group_id, relation_status, changed_at)
-    VALUES(#{merchant}, #{groupId}, 'JOINED', #{joined})
+    INSERT INTO mc_group_relation(merchant_key,group_id,relation_status,changed_at,channel_key,staff_id,joined_at)
+    VALUES(#{merchant},#{friend.groupId},'JOINED',#{joined},#{friend.channelKey},#{friend.staffId},#{joined})
+    ON DUPLICATE KEY UPDATE relation_status='JOINED',changed_at=#{joined},channel_key=#{friend.channelKey},
+                            staff_id=#{friend.staffId},joined_at=#{joined}
   </insert>
 
-  <select id="waiting" resultType="string">
-    SELECT f.merchant_key FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
-      LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
-     WHERE c.group_id = #{groupId} AND j.merchant_key IS NULL
+  <!-- 若加友回调晚于入群核对，重新核对该次加友之后的已知入群来源，不追溯修改更早的归属。 -->
+  <select id="lateJoins" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$LateJoin">
+    SELECT j.group_id,j.occurred_at,h.channel_key,h.staff_id
+      FROM mc_relation_history j JOIN mc_channel c ON c.channel_key=#{channel} AND c.group_id=j.group_id
+      JOIN mc_relation_history h ON h.event_key=(
+        SELECT a.event_key FROM mc_relation_history a JOIN mc_channel ac ON ac.channel_key=a.channel_key
+          LEFT JOIN mc_friend_staff fs ON fs.merchant_key=a.merchant_key
+         WHERE a.merchant_key=j.merchant_key AND a.action_type='ADD' AND a.staff_id IS NOT NULL
+           AND ac.group_id=j.group_id AND a.occurred_at &lt;= j.occurred_at
+         ORDER BY a.occurred_at DESC, IF(a.staff_id=fs.staff_id,0,1), a.staff_id, a.channel_key LIMIT 1)
+     WHERE j.merchant_key=#{merchant} AND j.action_type='JOIN' AND j.source_type='SNAPSHOT'
+       AND j.occurred_at &gt;= #{at} AND (j.channel_key &lt;&gt; h.channel_key OR j.staff_id &lt;&gt; h.staff_id)
   </select>
+  <update id="correctMembership">
+    UPDATE mc_group_relation SET channel_key=#{join.channel},staff_id=#{join.staff}
+     WHERE merchant_key=#{merchant} AND group_id=#{join.groupId} AND joined_at=#{join.at}
+  </update>
+  <update id="correctGroupEvents">
+    UPDATE mc_relation_history h JOIN mc_channel c ON c.channel_key=#{join.channel}
+      LEFT JOIN mc_relation_history newer ON newer.merchant_key=h.merchant_key AND newer.group_id=h.group_id
+        AND newer.action_type='JOIN' AND newer.occurred_at &gt; #{join.at} AND newer.occurred_at &lt;= h.occurred_at
+       SET h.channel_key=c.channel_key,h.promoter_id=c.promoter_id,h.industry_code=c.industry_code,h.staff_id=#{join.staff}
+     WHERE h.merchant_key=#{merchant} AND h.group_id=#{join.groupId} AND h.occurred_at &gt;= #{join.at}
+       AND newer.event_key IS NULL
+  </update>
 
+  <select id="watchedMembers" resultType="cn.merchant.callback.infrastructure.persistence.mapper.AttributionMapper$WatchRow">
+    SELECT DISTINCT h.merchant_key, IF(r.relation_status='UNKNOWN',NULL,r.joined_at)
+      FROM mc_relation_history h JOIN mc_channel c ON c.channel_key=h.channel_key
+      LEFT JOIN mc_group_relation r ON r.merchant_key=h.merchant_key AND r.group_id=c.group_id
+     WHERE c.group_id=#{groupId} AND h.action_type='ADD'
+  </select>
   <select id="groupsWithPendingMembers" resultType="string">
-    SELECT DISTINCT c.group_id FROM mc_channel c JOIN mc_friend f ON f.channel_key = c.channel_key
-      LEFT JOIN mc_joined j ON j.merchant_key = f.merchant_key
+    SELECT DISTINCT c.group_id FROM mc_channel c JOIN mc_contact_relation r ON r.channel_key=c.channel_key
+      LEFT JOIN mc_group_relation m ON m.merchant_key=r.merchant_key AND m.group_id=c.group_id
       LEFT JOIN mc_group_state g ON g.group_id=c.group_id
-     WHERE g.dismissed_at IS NULL AND c.provision_status = #{status} AND c.group_id IS NOT NULL AND j.merchant_key IS NULL
+     WHERE g.dismissed_at IS NULL AND c.provision_status=#{status} AND c.group_id &lt;&gt; ''
+       AND r.relation_status='ACTIVE' AND (m.merchant_key IS NULL OR m.relation_status='UNKNOWN')
   </select>
 
   <select id="channelCount" resultType="long">
-    SELECT COUNT(*) FROM mc_channel WHERE group_id = #{groupId}
+    SELECT COUNT(*) FROM mc_channel WHERE group_id=#{groupId}
   </select>
   <select id="dismissed" resultType="boolean">
     SELECT COUNT(*) &gt; 0 FROM mc_group_state WHERE group_id=#{groupId} AND dismissed_at IS NOT NULL
   </select>
-
   <!-- 在同一事务内锁住群状态。成员列表在事务外获取，仅较新的完整快照能够写回。 -->
   <insert id="reserveGroup">
     INSERT INTO mc_group_state(group_id) VALUES(#{groupId})
@@ -85,27 +152,31 @@
      WHERE group_id=#{groupId} AND dismissed_at IS NULL
        AND (checked_at IS NULL OR checked_at &lt; #{requestedAt})
   </update>
-  <sql id="currentMembership">
-    <choose>
-      <when test="current.isEmpty()">'LEFT'</when>
-      <otherwise>
-        IF(merchant_key IN <foreach collection="current" item="id" open="(" separator="," close=")">#{id}</foreach>,
-           'JOINED','LEFT')
-      </otherwise>
-    </choose>
+
+  <sql id="exiting">
+    WHERE r.group_id=#{groupId} AND r.relation_status IN ('JOINED','UNKNOWN')
+    <if test="!current.isEmpty()">
+      AND r.merchant_key NOT IN
+      <foreach collection="current" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </if>
   </sql>
-  <update id="reconcile">
-    UPDATE mc_group_relation
-       SET relation_status=<include refid="currentMembership"/>, changed_at=#{requestedAt}
-     WHERE group_id=#{groupId} AND relation_status &lt;&gt; <include refid="currentMembership"/>
+  <insert id="recordExits">
+    INSERT INTO mc_relation_history
+      (event_key,merchant_key,staff_id,action_type,occurred_at,channel_key,promoter_id,industry_code,group_id,source_type)
+    SELECT SHA2(CONCAT('exit:',r.merchant_key,':',r.group_id,':',#{action},':',UNIX_TIMESTAMP(#{at})),256),
+           r.merchant_key,r.staff_id,#{action},#{at},c.channel_key,c.promoter_id,c.industry_code,r.group_id,
+           IF(#{action}='DISMISSED','CALLBACK','SNAPSHOT')
+      FROM mc_group_relation r LEFT JOIN mc_channel c ON c.channel_key=r.channel_key
+      <include refid="exiting"/>
+    ON DUPLICATE KEY UPDATE event_key=mc_relation_history.event_key
+  </insert>
+  <update id="updateExits">
+    UPDATE mc_group_relation r SET r.relation_status=#{action},r.changed_at=#{at}
+    <include refid="exiting"/>
   </update>
   <update id="dismiss">
     UPDATE mc_group_state SET dismissed_at=#{at}
      WHERE group_id=#{groupId} AND dismissed_at IS NULL
-  </update>
-  <update id="dismissMembers">
-    UPDATE mc_group_relation SET relation_status='DISMISSED', changed_at=#{at}
-     WHERE group_id=#{groupId} AND relation_status IN ('JOINED','UNKNOWN')
   </update>
 
   <select id="profileCount" resultType="int">

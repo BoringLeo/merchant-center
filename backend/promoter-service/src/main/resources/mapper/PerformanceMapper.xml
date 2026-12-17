@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.merchant.promoter.infrastructure.persistence.mapper.PerformanceMapper">
-  <sql id="friends">
-    FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
-  </sql>
-  <sql id="groupJoin">
-    JOIN mc_joined j ON j.merchant_key = f.merchant_key
-      AND <include refid="cn.merchant.common.infrastructure.persistence.AttributionFragments.matchingChannel"/>
-  </sql>
+  <!-- The current friend and group can be attributed to different visits or different promoters. -->
   <select id="summary" resultType="cn.merchant.promoter.domain.gateway.PerformanceGateway$Summary">
-    SELECT COUNT(f.merchant_key) AS friend_total, COUNT(j.merchant_key) AS joined_total,
-           COUNT(CASE WHEN f.added_at &gt;= #{start} AND f.added_at &lt; #{end} THEN 1 END) AS friend_today,
-           COUNT(CASE WHEN j.joined_at &gt;= #{start} AND j.joined_at &lt; #{end} THEN 1 END) AS joined_today
-    <include refid="friends"/> LEFT <include refid="groupJoin"/>
-    WHERE c.promoter_id = #{owner}
+    SELECT f.total AS friend_total, j.total AS joined_total, f.today AS friend_today, j.today AS joined_today
+    FROM (
+      SELECT COUNT(*) AS total,
+             COUNT(CASE WHEN r.added_at &gt;= #{start} AND r.added_at &lt; #{end} THEN 1 END) AS today
+      FROM mc_active_friend r JOIN mc_channel c ON c.channel_key = r.channel_key
+      WHERE c.promoter_id = #{owner}
+    ) f CROSS JOIN (
+      SELECT COUNT(*) AS total,
+             COUNT(CASE WHEN r.joined_at &gt;= #{start} AND r.joined_at &lt; #{end} THEN 1 END) AS today
+      FROM mc_active_joined r JOIN mc_channel c ON c.channel_key = r.channel_key
+      WHERE c.promoter_id = #{owner}
+    ) j
   </select>
   <sql id="eventTime">
     <choose>
-      <when test="scope.joined">j.joined_at</when>
-      <otherwise>f.added_at</otherwise>
+      <when test="scope.joined">r.joined_at</when>
+      <otherwise>r.added_at</otherwise>
     </choose>
   </sql>
   <sql id="merchantName">
@@ -28,37 +29,39 @@
     </choose>
   </sql>
   <sql id="filtered">
-    <include refid="friends"/>
-    <if test="scope.joined"><include refid="groupJoin"/></if>
-    LEFT JOIN mc_friend_staff fs ON fs.merchant_key = f.merchant_key
+    FROM
+    <choose>
+      <when test="scope.joined">mc_active_joined</when>
+      <otherwise>mc_active_friend</otherwise>
+    </choose> r JOIN mc_channel c ON c.channel_key = r.channel_key
     JOIN mc_industry i ON i.code = c.industry_code
-    <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key</if>
+    <if test="profiles">LEFT JOIN mc_merchant_profile m ON m.merchant_key = r.merchant_key</if>
     WHERE c.promoter_id = #{scope.owner}
     <if test="scope.from != null">AND <include refid="eventTime"/> &gt;= #{scope.from}</if>
     <if test="scope.until != null">AND <include refid="eventTime"/> &lt; #{scope.until}</if>
     <if test="scope.keyword != ''">
       AND (LOCATE(LOWER(#{scope.keyword}), LOWER(<include refid="merchantName"/>)) &gt; 0
-        OR (CHAR_LENGTH(f.merchant_key) &lt;= #{scope.label.suffixSize}
+        OR (CHAR_LENGTH(r.merchant_key) &lt;= #{scope.label.suffixSize}
             AND LOCATE(LOWER(#{scope.keyword}), LOWER(#{scope.label.shortLabel})) &gt; 0)
-        OR (CHAR_LENGTH(f.merchant_key) &gt; #{scope.label.suffixSize}
+        OR (CHAR_LENGTH(r.merchant_key) &gt; #{scope.label.suffixSize}
             AND LOCATE(LOWER(#{scope.keyword}), LOWER(CONCAT(#{scope.label.prefix},
-                       RIGHT(f.merchant_key, #{scope.label.suffixSize})))) &gt; 0))
+                       RIGHT(r.merchant_key, #{scope.label.suffixSize})))) &gt; 0))
     </if>
   </sql>
   <select id="count" resultType="long">
     SELECT COUNT(*) <include refid="filtered"/>
   </select>
   <select id="keysAt" resultType="string">
-    SELECT f.merchant_key <include refid="filtered"/> AND <include refid="eventTime"/> = #{at}
+    SELECT r.merchant_key <include refid="filtered"/> AND <include refid="eventTime"/> = #{at}
   </select>
   <select id="list" resultType="cn.merchant.promoter.domain.gateway.PerformanceGateway$Detail">
-    SELECT f.merchant_key, <include refid="merchantName"/> AS merchant_name, i.name, COALESCE(fs.staff_id, c.staff_id) AS staff_id,
+    SELECT r.merchant_key, <include refid="merchantName"/> AS merchant_name, i.name, r.staff_id,
            <include refid="eventTime"/> AS occurred_at
     <include refid="filtered"/>
     <if test="anchor != null">
       AND (<include refid="eventTime"/> &lt; #{anchor.at}
-        OR (<include refid="eventTime"/> = #{anchor.at} AND f.merchant_key &gt; #{anchor.key}))
+        OR (<include refid="eventTime"/> = #{anchor.at} AND r.merchant_key &gt; #{anchor.key}))
     </if>
-    ORDER BY occurred_at DESC, f.merchant_key ASC LIMIT #{limit} OFFSET #{offset}
+    ORDER BY occurred_at DESC, r.merchant_key ASC LIMIT #{limit} OFFSET #{offset}
   </select>
 </mapper>

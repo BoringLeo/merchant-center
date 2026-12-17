@@ -44,20 +44,17 @@
 
     <sql id="activityTime">
         <choose>
-            <when test="filter.joined">j.joined_at</when>
-            <otherwise>f.added_at</otherwise>
+            <when test="filter.joined">r.joined_at</when>
+            <otherwise>r.added_at</otherwise>
         </choose>
     </sql>
 
     <sql id="activitySource">
+        FROM
         <choose>
-            <when test="filter.joined">
-                <include refid="cn.merchant.admin.infrastructure.persistence.mapper.ConversionMapper.qualifiedJoins"/>
-            </when>
-            <otherwise>
-                FROM mc_friend f JOIN mc_channel c ON c.channel_key = f.channel_key
-            </otherwise>
-        </choose>
+            <when test="filter.joined">mc_active_joined</when>
+            <otherwise>mc_active_friend</otherwise>
+        </choose> r JOIN mc_channel c ON c.channel_key = r.channel_key
     </sql>
 
     <sql id="activityScope">
@@ -69,23 +66,22 @@
     <select id="countActivities" resultType="long">
         SELECT COUNT(*)
         <include refid="activitySource"/>
-        <if test="filter.keyword != ''">JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key</if>
+        <if test="filter.keyword != ''">JOIN mc_merchant_profile m ON m.merchant_key = r.merchant_key</if>
         <include refid="activityScope"/>
     </select>
 
     <select id="activities" resultType="cn.merchant.admin.domain.gateway.PromoterAccountGateway$Activity">
-        SELECT f.merchant_key, m.display_name, COALESCE(fs.staff_id, c.staff_id) AS staff,
+        SELECT r.merchant_key, m.display_name, r.staff_id AS staff,
                <choose>
-                   <when test="filter.joined">j.group_id</when>
+                   <when test="filter.joined">r.group_id</when>
                    <otherwise>''</otherwise>
                </choose> AS group_id,
                <include refid="activityTime"/> AS at_time, s.display_name AS staff_name
         <include refid="activitySource"/>
-        LEFT JOIN mc_friend_staff fs ON fs.merchant_key = f.merchant_key
-        LEFT JOIN mc_staff s ON s.staff_id = COALESCE(fs.staff_id, c.staff_id)
-        LEFT JOIN mc_merchant_profile m ON m.merchant_key = f.merchant_key
+        LEFT JOIN mc_staff s ON s.staff_id = r.staff_id
+        LEFT JOIN mc_merchant_profile m ON m.merchant_key = r.merchant_key
         <include refid="activityScope"/>
-        ORDER BY at_time DESC, f.merchant_key
+        ORDER BY at_time DESC, r.merchant_key
         LIMIT #{limit} OFFSET #{offset}
     </select>
 </mapper>

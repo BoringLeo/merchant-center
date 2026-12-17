@@ -2,7 +2,7 @@ package cn.merchant.admin.domain;
 
 import static cn.merchant.common.domain.BusinessException.invalid;
 
-public record ConversionFilter(ReportWindow window, String promoter, String industry, String staff) {
+public record ConversionFilter(ReportWindow window, String promoter, String industry, String staff, boolean history) {
     public ConversionFilter {
         promoter = dimension(promoter);
         industry = dimension(industry);

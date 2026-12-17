@@ -24,8 +24,20 @@
   <select id="find" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$IndustryRow">
     <include refid="industry"/> WHERE i.code = #{code}
   </select>
-  <select id="lock" resultType="string">
-    SELECT code FROM mc_industry WHERE code = #{code} FOR UPDATE
+  <!-- One consistent, non-locking read. Only the current default and locally
+       active staff determine whether a previously issued QR can still be used. -->
+  <select id="context" resultType="cn.merchant.promoter.infrastructure.persistence.mapper.IndustryMapper$ContextRow">
+    SELECT u.promoter_no, u.enabled, i.industry_no, i.version, i.enabled AS available, p.id,
+           a.channel_key, s.staff_id
+      FROM mc_promoter u
+      LEFT JOIN mc_claim a ON a.promoter_id = u.id AND a.request_key = #{request}
+      LEFT JOIN mc_industry i ON i.code = #{code}
+        AND NOT EXISTS (SELECT 1 FROM mc_industry_deleted d WHERE d.industry_code = i.code)
+      LEFT JOIN mc_promotion p ON p.default_for = i.code AND p.deleted_at IS NULL
+      LEFT JOIN mc_promotion_staff ps ON ps.promotion_id = p.id
+      LEFT JOIN mc_staff s ON s.staff_id = CONVERT(ps.staff_id USING utf8mb4) COLLATE utf8mb4_bin AND s.active = 1
+     WHERE u.id = #{id}
+     ORDER BY s.staff_id
   </select>
   <!-- The current default promotion is projected onto mc_industry.staff_ids.
        Load all active members and their effective rules together, including explicit opt-outs. -->
